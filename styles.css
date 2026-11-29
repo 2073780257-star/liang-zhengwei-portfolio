@@ -180,3 +180,7 @@ html,body{max-width:100%;overflow-x:hidden}
 .homepage-hero{min-height:calc(100svh - 78px);min-height:calc(100dvh - 78px)}
 @supports not (height:100dvh){.homepage-hero{min-height:calc(100vh - 78px)}}
 @media (max-width:800px){.homepage-hero{min-height:calc(100svh - 78px);padding-top:72px;padding-bottom:32px}.homepage-hero .hero-bottom{height:auto;min-height:112px}}
+/* Keep the hero content distributed across tall viewports so the lower copy stays near the viewport edge. */
+.homepage-hero{justify-content:space-between}
+@media(max-width:800px){.homepage-hero{justify-content:space-between}}
+
