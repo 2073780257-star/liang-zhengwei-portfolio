@@ -176,3 +176,7 @@ html,body{max-width:100%;overflow-x:hidden}
 }
 
 @media(min-width:768px){.nav nav{display:flex}.nav{padding-left:24px;padding-right:24px}.nav nav{gap:18px}.nav nav a{padding-left:16px;padding-right:16px}}
+/* Full-height responsive homepage hero: preserve content, fill the visible device viewport. */
+.homepage-hero{min-height:calc(100svh - 78px);min-height:calc(100dvh - 78px)}
+@supports not (height:100dvh){.homepage-hero{min-height:calc(100vh - 78px)}}
+@media (max-width:800px){.homepage-hero{min-height:calc(100svh - 78px);padding-top:72px;padding-bottom:32px}.homepage-hero .hero-bottom{height:auto;min-height:112px}}
