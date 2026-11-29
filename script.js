@@ -1,0 +1,9 @@
+const KEY='lc-guestbook';
+const form=document.querySelector('#guestForm'), list=document.querySelector('#guestList');
+const escapeHtml=s=>s.replace(/[&<>'"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[c]));
+function render(){const items=JSON.parse(localStorage.getItem(KEY)||'[]'); list.innerHTML=items.length?items.map(x=>`<div class="guest-item"><strong>${escapeHtml(x.name)}</strong><time>${x.date}</time><p>${escapeHtml(x.message)}</p></div>`).join(''):'<p class="muted">还没有留言，成为第一个留言的人吧。</p>'}
+form.addEventListener('submit',e=>{e.preventDefault();const name=document.querySelector('#guestName').value.trim(),message=document.querySelector('#guestMessage').value.trim();if(!name||!message)return;const items=JSON.parse(localStorage.getItem(KEY)||'[]');items.unshift({name,message,date:new Date().toLocaleDateString('zh-CN')});localStorage.setItem(KEY,JSON.stringify(items.slice(0,20)));form.reset();render()});render();
+const title=document.querySelector('.hero-figma-title');
+if(title){title.addEventListener('pointermove',e=>{const r=title.getBoundingClientRect(),x=(e.clientX-r.left)/r.width-.5,y=(e.clientY-r.top)/r.height-.5;document.querySelector('.title-main').style.transform=`translate(${x*10}px,${y*6}px)`;document.querySelector('.title-shadow').style.transform=`translate(${-15+x*-14}px,${15+y*-8}px) skewX(-6deg)`;document.querySelectorAll('.tag').forEach((el,i)=>el.style.transform=`translate(${x*(i? -7:7)}px,${y*4}px)`)});title.addEventListener('pointerleave',()=>{document.querySelector('.title-main').style.transform='translate(0,0)';document.querySelector('.title-shadow').style.transform='translate(-15px,15px) skewX(-6deg)';document.querySelectorAll('.tag').forEach(el=>el.style.transform='')})}
+const observer=new IntersectionObserver(entries=>entries.forEach(e=>e.isIntersecting&&e.target.classList.add('in-view')),{threshold:.12});document.querySelectorAll('.section').forEach(el=>observer.observe(el));
+
