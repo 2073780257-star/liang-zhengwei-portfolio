@@ -78,18 +78,18 @@ async function beginSource(){
  try{
   if(session.mode!=='manual'){
    const v=$('#video');let modelPromise;
+   v.muted=true;v.playsInline=true;v.autoplay=true;v.setAttribute('playsinline','');v.setAttribute('webkit-playsinline','');
+   v.onerror=()=>fail(new Error('摄像头画面无法读取。请重新尝试，或切换手动跟练。'));
    if(session.mode==='camera'){
     if(!cameraEnvironment())throw new Error('摄像头需要 HTTPS 网页，或在本机使用 localhost 打开。请部署到安全网页后再试。');
     if(!navigator.mediaDevices?.getUserMedia)throw new Error('此浏览器没有提供摄像头接口。请更新浏览器，或改用手动跟练。');
     feedback('请在浏览器弹窗中允许摄像头。正在并行准备识别模型…');
-    const cameraPromise=navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:session.facing},width:{ideal:640},height:{ideal:480}},audio:false});
-    cameraPromise.then(s=>{if(token!==epoch){s.getTracks().forEach(t=>t.stop());return;}stream=s;v.srcObject=s;v.addEventListener('loadeddata',()=>{const stage=$('#videoStage');if(stage&&v.videoWidth&&v.videoHeight)stage.style.aspectRatio=`${v.videoWidth} / ${v.videoHeight}`;$('#placeholder').hidden=true;},{once:true});v.play().catch(e=>{if(token===epoch)fail(e);});}).catch(()=>{});
+    const cameraPromise=navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:session.facing},width:{ideal:640},height:{ideal:480}},audio:false}).then(async s=>{if(token!==epoch){s.getTracks().forEach(t=>t.stop());return s;}stream=s;v.srcObject=s;v.addEventListener('loadeddata',()=>{const stage=$('#videoStage');if(stage&&v.videoWidth&&v.videoHeight)stage.style.aspectRatio=`${v.videoWidth} / ${v.videoHeight}`;$('#placeholder').hidden=true;},{once:true});await withTimeout(v.play(),12000,'手机浏览器未能播放摄像头画面。请保持页面在前台后重试。');return s;});
     modelPromise=withTimeout(loadModel(),25000,'识别模型加载超时。请检查网络后重试，或切换手动跟练。');
     const [loadedModel, cameraStream]=await Promise.all([modelPromise,withTimeout(cameraPromise,30000,'等待摄像头授权超时。请检查浏览器权限后重试。')]);
-    model=loadedModel;if(token!==epoch){cameraStream.getTracks().forEach(t=>t.stop());return;}stream=cameraStream;v.srcObject=stream;
+    model=loadedModel;if(token!==epoch){cameraStream.getTracks().forEach(t=>t.stop());return;}
    }else{feedback('正在加载识别模型…');await withTimeout(loadModel(),25000,'识别模型加载超时。请检查网络后重试，或切换手动跟练。');if(token!==epoch)return;}
-   v.onerror=()=>fail(new Error('摄像头画面无法读取。请重新尝试，或切换手动跟练。'));
-   await withTimeout(v.play(),12000,'无法播放画面，请检查摄像头或视频文件。');
+   if(session.mode!=='camera')await withTimeout(v.play(),12000,'无法播放画面，请检查摄像头或视频文件。');
    await withTimeout(new Promise((resolve,reject)=>{if(v.videoWidth&&v.readyState>=2)return resolve();v.addEventListener('loadeddata',resolve,{once:true});v.addEventListener('error',()=>reject(new Error('已连接摄像头，但未收到可显示的画面。请重试或切换手动跟练。')),{once:true});}),10000,'已允许摄像头，但浏览器没有收到画面。请关闭其他占用摄像头的程序后重试。');if(token!==epoch)return;
    const stage=$('#videoStage');if(stage&&v.videoWidth&&v.videoHeight)stage.style.aspectRatio=`${v.videoWidth} / ${v.videoHeight}`;
    $('#placeholder').hidden=true;
@@ -109,7 +109,7 @@ function fail(e){
  else if(e?.name==='NotReadableError')msg='摄像头正在被其他程序占用。关闭相机或会议软件后重试。';
  else if(e?.name==='SecurityError'||/cross-origin|cross origin/i.test(text))msg='浏览器拦截了摄像头画面。请从 HTTPS 网页打开并检查网站的摄像头权限，或切换手动跟练。';
  else if(e?.name==='OverconstrainedError')msg='所选镜头暂不可用。换一个镜头方向后重试。';
- else if(e?.name==='AbortError')msg='摄像头启动被中断。请保持页面在前台，再重新尝试。';
+ else if(e?.name==='AbortError')msg='手机浏览器中断了摄像头画面。请保持页面在前台后重新尝试；如果在 QQ / 微信内打开，请改用 Safari 或 Chrome。';
  else msg=text||'识别暂时不可用，请重试或切换手动跟练。';
  feedback(msg,'error');$('#state').textContent='暂时不可用';$('#recovery').hidden=false;$('#pause').disabled=true;
 }
