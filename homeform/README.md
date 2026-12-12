@@ -1,5 +1,12 @@
-# HOMEFORM 居家健身试用版
+# HOMEFORM 居家健身试用原型
 
-GitHub Pages static build for the HOMEFORM home workout prototype. It contains only the trial website, demo clips, and test instructions. Research reports, interview records, and course PDFs are excluded.
+此目录只包含供使用者操作的应用页面与组件：
 
-The camera recognition feature requires HTTPS and the visitor's browser camera permission. The published site uses GitHub Pages HTTPS.
+- 首页、每周计划、训练动作库、个人中心
+- 目标和时间设置、动作详情、训练准备、训练结果、历史记录
+- 徒手深蹲、跪姿俯卧撑、交替弓步、平板支撑的手动跟练
+- 深蹲摄像头计次与基础提示（需 HTTPS 和浏览器授权）
+
+原型不包含参与者任务、可用性反馈问卷或技术验收材料。研究材料与视频验证素材位于网站的 `homeform-research/` 路径；试用者反馈问卷单独位于 `homeform-feedback/`。应用界面不链接到这两个研究页面。独立问卷目前为静态页面，答卷需下载后由参与者另行交回，不会自动汇总到服务器。
+
+用户计划与训练记录只保存在当前浏览器。摄像头画面只在当前设备处理，不录制、不上传。动作识别目前只覆盖深蹲基础计次和参考提示。

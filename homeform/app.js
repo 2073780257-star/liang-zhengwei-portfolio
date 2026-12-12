@@ -20,6 +20,7 @@ const cameraEnvironment=()=>window.isSecureContext||isLocalHost();
 function toast(t){$('#toast').textContent=t;$('#toast').style.display='block';clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('#toast').style.display='none',3500);}
 function go(to){if(session&&['running','paused','loading','error'].includes(session.status)){askEnd();return;}current=to;history.replaceState(null,'','#'+to);render();scrollTo(0,0);}
 function render(){
+ if(window.renderExpanded?.({current,plan,records,own:own(),totalMinutes:totalMinutes(),nav,heading,figure,escapeHTML}))return;
  document.querySelectorAll('.bottom button').forEach(b=>{b.removeAttribute('aria-current');if(b.dataset.nav===(['detail','prepare','active'].includes(current)?'train':['history','record','result'].includes(current)?'mine':current))b.setAttribute('aria-current','page');});
  if(current==='home')app.innerHTML=heading('今天，动一动就好。','小空间也能开始。选择适合自己的时间，随时暂停。')+`<div class="grid"><div class="stack"><section class="card hero"><div><span class="badge">无器械 · 入门</span><h2>从一组深蹲开始</h2><p class="muted">先看动作，再选择手动跟练或摄像头辅助。</p>${nav('detail','查看今天的训练',true)}</div>${figure}</section><section class="card"><h2>本周计划</h2><p class="muted">${escapeHTML(plan.goal)} · 每次 ${plan.minutes} 分钟 · 每周 ${plan.weekly} 次</p><div class="actions">${nav('plan','调整我的计划')}${nav('history','查看训练记录')}</div></section></div><section class="card"><h2>自己的进步，自己看见</h2><div class="stat-row"><div class="stat"><b>${own().length}</b><span>已保存训练</span></div><div class="stat"><b>${totalMinutes()}</b><span>累计分钟</span></div><div class="stat"><b>${plan.weekly}</b><span>每周目标</span></div></div><p class="notice">首次试用可以先选择手动跟练。示例视频只用于验证识别，不计入你的训练统计。</p>${nav('train','选择练习')}</section></div>`;
  else if(current==='plan')app.innerHTML=heading('我的训练计划','由你决定目标和时长，计划可以随时调整。')+`<div class="grid"><form id="planForm" class="card"><label for="goal">这次想获得什么</label><select id="goal">${['开始活动','增强力量','建立习惯'].map(x=>`<option ${x===plan.goal?'selected':''}>${x}</option>`).join('')}</select><label for="minutes">每次预留时间</label><select id="minutes">${[5,10,15,20].map(x=>`<option value="${x}" ${x==plan.minutes?'selected':''}>${x} 分钟</option>`).join('')}</select><label for="weekly">每周训练次数</label><select id="weekly">${[2,3,4,5].map(x=>`<option ${x==plan.weekly?'selected':''}>${x}</option>`).join('')}</select><p class="muted small">预留时间只是目标，结束时按实际训练时长记录。</p><button class="primary" type="submit">保存计划</button></form><section class="card"><h2>本次练习</h2><p>深蹲入门 · 一组 8 次参考目标</p><p class="muted">先熟悉动作。组数由你决定，任何时候都可以暂停。</p>${nav('detail','查看动作与准备',true)}</section></div>`;
@@ -61,7 +62,7 @@ function activeMarkup(){return heading('这组练习，慢慢来。',session.dem
 async function start(mode,file){
  if(session&&['running','loading','paused'].includes(session.status))return;
  cleanup();counter.reset();side=null;lastMessage='';lossStart=0;
- session={id:crypto.randomUUID?crypto.randomUUID():String(Date.now()),createdAt:new Date().toISOString(),mode,facing:cameraFacing,demo:!['manual','camera'].includes(mode),elapsedMs:0,valid:0,shallow:0,fast:0,manual:0,events:[],status:'loading',feeling:'',lastTick:0};pendingFile=file||null;current='active';history.replaceState(null,'','#active');app.innerHTML=activeMarkup();scrollTo(0,0);await beginSource();
+ session={id:crypto.randomUUID?crypto.randomUUID():String(Date.now()),createdAt:new Date().toISOString(),mode,facing:cameraFacing,demo:!['manual','camera'].includes(mode),exercise:window.getHomeformExercise?.().name||'徒手深蹲',exerciseKey:window.getHomeformExerciseKey?.()||'squat',elapsedMs:0,valid:0,shallow:0,fast:0,manual:0,events:[],status:'loading',feeling:'',lastTick:0};pendingFile=file||null;current='active';history.replaceState(null,'','#active');app.innerHTML=activeMarkup();window.enhanceActiveUI?.(mode);scrollTo(0,0);await beginSource();
 }
 async function beginSource(){
  const token=++epoch;session.status='loading';$('#state').textContent='正在准备';$('#pause').disabled=true;$('#recovery').hidden=true;
@@ -145,7 +146,7 @@ document.addEventListener('click',async e=>{
  if(b.dataset.start){await start(b.dataset.start);return;}
  if(b.dataset.record){savedId=b.dataset.record;go('record');return;}
  if(b.dataset.feeling){session.feeling=b.dataset.feeling;document.querySelectorAll('[data-feeling]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));return;}
- if(b.id==='manualPlus'&&session?.status==='running'){session.manual++;$('#reps').textContent=session.manual;feedback('已记录第 '+session.manual+' 次。');}
+ if(b.id==='manualPlus'&&session?.status==='running'){session.manual++;window.currentExerciseReps=(window.currentExerciseReps||0)+1;$('#reps').textContent=window.currentExerciseReps;feedback('已记录第 '+window.currentExerciseReps+' 次。');window.homeformManualRep?.();}
  if(b.id==='pause'){if(session.status==='running')pause();else await resume();}
  if(b.id==='end')askEnd();
  if(b.id==='keep'){$('#confirm').close();await resume();}
@@ -161,11 +162,11 @@ document.addEventListener('click',async e=>{
  }
  if(b.id==='export'){const blob=new Blob([JSON.stringify({exportedAt:new Date().toISOString(),records},null,2)],{type:'application/json'});const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='HOMEFORM-本地训练记录.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);}
 });
-document.addEventListener('submit',e=>{if(e.target.id!=='planForm')return;e.preventDefault();const p={goal:$('#goal').value,minutes:Number($('#minutes').value),weekly:Number($('#weekly').value)};if(write('homeform.plan.v2',p)){plan=p;toast('计划已保存');go('home');}else toast('无法保存计划，请检查浏览器本地存储权限。');});
+document.addEventListener('submit',e=>{if(e.target.id!=='planForm')return;e.preventDefault();const p={goal:$('#goal').value,minutes:Number($('#minutes').value),weekly:Number($('#weekly').value),equipment:$('#equipment')?.value||plan.equipment||'无需器械'};if(write('homeform.plan.v2',p)){plan=p;toast('计划已保存');go('plan');}else toast('无法保存计划，请检查浏览器本地存储权限。');});
 document.addEventListener('change',e=>{if(e.target.id==='voiceOption'){voice=e.target.checked;write('homeform.voice',voice);}if(e.target.id==='cameraFacing'){cameraFacing=e.target.value==='environment'?'environment':'user';write('homeform.cameraFacing',cameraFacing);}if(e.target.id==='fileInput'&&e.target.files[0])start('local',e.target.files[0]);});
 $('#confirm').addEventListener('cancel',()=>{resume();});
-window.addEventListener('hashchange',()=>{const route=location.hash.slice(1);if(session&&['running','paused','loading','error'].includes(session.status)){history.replaceState(null,'','#active');askEnd();}else go(['home','plan','train','mine','history','prepare','detail'].includes(route)?route:'home');});
+window.addEventListener('hashchange',()=>{const route=location.hash.slice(1);if(session&&['running','paused','loading','error'].includes(session.status)){history.replaceState(null,'','#active');askEnd();}else go(['home','plan','setup','train','mine','history','settings','movement','prepare','detail'].includes(route)?route:'home');});
 window.addEventListener('beforeunload',e=>{if(session&&['running','paused'].includes(session.status)){e.preventDefault();e.returnValue='';}});
 window.addEventListener('pagehide',cleanup);
 window.addEventListener('visibilitychange',()=>{if(document.hidden&&session?.status==='running')pause();});
-current=['home','plan','train','mine','history','prepare','detail'].includes(location.hash.slice(1))?location.hash.slice(1):'home';render();
+current=['home','plan','setup','train','mine','history','settings','movement','prepare','detail'].includes(location.hash.slice(1))?location.hash.slice(1):'home';render();
