@@ -8,7 +8,7 @@ records=records.filter(r=>r&&typeof r.id==='string'&&Number.isFinite(r.elapsedMs
 let plan=read('homeform.plan.v2',{minutes:10,goal:'开始活动',weekly:3});
 if(!plan||![5,10,15,20].includes(Number(plan.minutes)))plan={minutes:10,goal:'开始活动',weekly:3};
 let voice=read('homeform.voice',true), cameraFacing=read('homeform.cameraFacing','user'), current='home', session=null, model=null, modelLoading=null, stream=null, objectUrl=null, movementRecognizer=null;
-let raf=0,timer=0,epoch=0,poseGeneration=0,inferenceGeneration=-1,lastFrame=-1,processing=false,inferenceTime=0,inferencePromise=null,lastSpeech=0,lastMessage='',lossStart=0,side=null,savedId=null,pendingFile=null,toastTimer;
+let raf=0,timer=0,epoch=0,poseGeneration=0,inferenceGeneration=-1,lastFrame=-1,processing=false,inferenceBlocked=false,inferenceTime=0,inferencePromise=null,poseWarmed=false,lastSpeech=0,lastMessage='',lossStart=0,side=null,savedId=null,pendingFile=null,toastTimer;
 const counter=new HomefitPose.SquatCounter();
 const figure='<svg viewBox="0 0 160 180" aria-hidden="true"><circle cx="82" cy="31" r="15" fill="#76dfc6"/><g fill="none" stroke="#afbbbfa0" stroke-width="11" stroke-linecap="round"><path d="M78 55 L67 103 L39 123 L67 159 M67 103 L110 112 L124 159 M75 62 L105 78 L137 65"/></g><path d="M20 170 H146" stroke="#4c6370" stroke-width="2"/></svg>';
 const heading=(title,sub)=>`<div class="eyebrow">HOME TRAINING</div><h1>${title}</h1><p class="muted">${sub}</p>`;
@@ -74,7 +74,7 @@ async function start(mode,file){
  session={id:crypto.randomUUID?crypto.randomUUID():String(Date.now()),createdAt:new Date().toISOString(),mode,facing:cameraFacing,demo:!['manual','camera'].includes(mode),exercise:window.getHomeformExercise?.().name||'徒手深蹲',exerciseKey:window.getHomeformExerciseKey?.()||'squat',elapsedMs:0,holdMs:0,valid:0,shallow:0,fast:0,manual:0,reps:0,events:[],status:'loading',feeling:'',lastTick:0};movementRecognizer=session.exerciseKey==='squat'?null:new HomefitPose.MoveRecognizer(session.exerciseKey);pendingFile=file||null;current='active';history.replaceState(null,'','#active');app.innerHTML=activeMarkup();window.enhanceActiveUI?.(mode);scrollTo(0,0);await beginSource();
 }
 async function beginSource(){
- const token=++epoch;session.status='loading';$('#state').textContent='正在准备';$('#pause').disabled=true;$('#recovery').hidden=true;
+ const token=++epoch;inferenceBlocked=false;session.status='loading';$('#state').textContent='正在准备';$('#pause').disabled=true;$('#recovery').hidden=true;
  try{
   if(session.mode!=='manual'){
    const v=$('#video');let modelPromise;
@@ -96,7 +96,7 @@ async function beginSource(){
    if(session.demo){v.pause();feedback('正在准备模型，准备完成后从视频开头播放…');await withTimeout(model.send({image:v}),30000,'模型初始化超时，请检查网络后重试。');if(token!==epoch)return;v.currentTime=0;await v.play();}
    v.onended=async()=>{if(inferencePromise)await inferencePromise.catch(()=>{});if(token===epoch&&session?.status==='running')finish();};
   }else{$('#shallow').textContent='本组参考目标 8 次，按自己的状态完成。';$('#placeholder').hidden=false;}
-  session.status='running';session.lastTick=performance.now();$('#state').textContent='训练中';$('#pause').disabled=false;$('#pause').textContent='暂停';feedback(session.mode==='manual'?'完成一次后点击“完成一次 +1”。':`请调整机位，确保${session.exercise}所需关节完整入镜。`);counter.rearm();movementRecognizer?.rearm();lastFrame=-1;
+  session.status='running';session.lastTick=performance.now();$('#state').textContent='训练中';$('#pause').disabled=false;$('#pause').textContent='暂停';feedback(session.mode==='manual'?'完成一次后点击“完成一次 +1”。':poseWarmed?`请调整机位，确保${session.exercise}所需关节完整入镜。`:'摄像头已连接，正在准备首次识别。手机上首次加载可能较慢，请保持页面在前台。');counter.rearm();movementRecognizer?.rearm();lastFrame=-1;
   timer=setInterval(updateClock,250);if(session.mode!=='manual')loop(token);
  }catch(e){if(token===epoch)fail(e);}
 }
@@ -114,9 +114,9 @@ function fail(e){
  feedback(msg,'error');$('#state').textContent='暂时不可用';$('#recovery').hidden=false;$('#pause').disabled=true;
 }
 async function loop(token){
- if(token!==epoch||session?.status!=='running')return;const v=$('#video');if(!v)return;
- if(!v.paused&&v.readyState>=2&&!processing&&v.currentTime!==lastFrame){lastFrame=v.currentTime;inferenceTime=session.mode==='camera'?performance.now():v.currentTime*1000;inferenceGeneration=poseGeneration;processing=true;try{inferencePromise=withTimeout(model.send({image:v}),18000,'识别响应超时，请重试或切换手动跟练。');await inferencePromise;}catch(e){if(token===epoch)fail(e);}finally{processing=false;inferencePromise=null;}}
- if(token===epoch&&session?.status==='running')raf=requestAnimationFrame(()=>loop(token));
+ if(token!==epoch||session?.status!=='running'||inferenceBlocked)return;const v=$('#video');if(!v)return;
+ if(!v.paused&&v.readyState>=2&&!processing&&v.currentTime!==lastFrame){lastFrame=v.currentTime;inferenceTime=session.mode==='camera'?performance.now():v.currentTime*1000;inferenceGeneration=poseGeneration;processing=true;const firstPose=!poseWarmed;try{inferencePromise=withTimeout(model.send({image:v}),firstPose?60000:18000,firstPose?'首次识别准备超时':'识别响应超时');await inferencePromise;poseWarmed=true;}catch(e){if(token===epoch){inferenceBlocked=true;poseGeneration++;inferenceGeneration=-1;const stalledModel=model;model=null;modelLoading=null;poseWarmed=false;try{const closing=stalledModel?.close?.();closing?.catch?.(()=>{});}catch{}$('#state').textContent='识别已暂停';$('#recovery').hidden=false;const first=String(e?.message||'').includes('首次识别准备超时');feedback(`${first?'首次模型初始化超时':'识别响应超时'}。摄像头画面会继续显示，但识别暂停、不会计次。可重新尝试或切换手动跟练。`,'error');}}finally{processing=false;inferencePromise=null;}}
+ if(token===epoch&&session?.status==='running'&&!inferenceBlocked)raf=requestAnimationFrame(()=>loop(token));
 }
 function updateOtherMoveUI(out){
  if(!session||!movementRecognizer)return;
