@@ -38,7 +38,7 @@
 </main>
 <script>
 const form=document.querySelector('#feedback'),status=document.querySelector('#status');
-document.querySelector('#usedOptions').innerHTML=['浏览首页','查看或调整计划','浏览动作 / 查看动作详情','手动跟练','摄像头深蹲识别','查看并保存训练结果','查看训练记录'].map(x=>`<label><input type="checkbox" name="used" value="${x}"><span>${x}</span></label>`).join('');
+document.querySelector('#usedOptions').innerHTML=['浏览首页','查看或调整计划','浏览动作 / 查看动作详情','手动跟练','摄像头深蹲识别','摄像头跪姿俯卧撑识别','摄像头交替弓步识别','摄像头平板支撑识别','查看并保存训练结果','查看训练记录'].map(x=>`<label><input type="checkbox" name="used" value="${x}"><span>${x}</span></label>`).join('');
 document.querySelectorAll('[data-scale]').forEach(box=>{const name=box.dataset.scale;box.innerHTML=[1,2,3,4,5].map(n=>`<label><input type="radio" name="${name}" value="${n}" required><span>${n}</span></label>`).join('')});
 document.querySelector('#reuseOptions').innerHTML=['愿意','不确定','暂时不愿意'].map(x=>`<label><input type="radio" name="reuse" value="${x}" required><span>${x}</span></label>`).join('');
 function collect(){const out={submittedAt:new Date().toISOString()};for(const [k,v] of new FormData(form)){if(k==='used'){(out.used ||= []).push(v)}else out[k]=v}return out}
