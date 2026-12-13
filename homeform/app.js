@@ -8,7 +8,7 @@ records=records.filter(r=>r&&typeof r.id==='string'&&Number.isFinite(r.elapsedMs
 let plan=read('homeform.plan.v2',{minutes:10,goal:'开始活动',weekly:3});
 if(!plan||![5,10,15,20].includes(Number(plan.minutes)))plan={minutes:10,goal:'开始活动',weekly:3};
 let voice=read('homeform.voice',true), cameraFacing=read('homeform.cameraFacing','user'), current='home', session=null, model=null, modelLoading=null, stream=null, objectUrl=null, movementRecognizer=null;
-let raf=0,timer=0,epoch=0,poseGeneration=0,inferenceGeneration=-1,lastFrame=-1,processing=false,inferenceBlocked=false,inferenceTime=0,inferencePromise=null,poseWarmed=false,lastSpeech=0,lastMessage='',lossStart=0,side=null,savedId=null,pendingFile=null,toastTimer;
+let raf=0,timer=0,epoch=0,poseGeneration=0,inferenceGeneration=-1,lastFrame=-1,processing=false,inferenceBlocked=false,inferenceTime=0,inferencePromise=null,poseWarmed=false,lastSpeech=0,lastMessage='',lossStart=0,side=null,savedId=null,pendingFile=null,toastTimer,loadingPose=null;
 const counter=new HomefitPose.SquatCounter();
 const figure='<svg viewBox="0 0 160 180" aria-hidden="true"><circle cx="82" cy="31" r="15" fill="#76dfc6"/><g fill="none" stroke="#afbbbfa0" stroke-width="11" stroke-linecap="round"><path d="M78 55 L67 103 L39 123 L67 159 M67 103 L110 112 L124 159 M75 62 L105 78 L137 65"/></g><path d="M20 170 H146" stroke="#4c6370" stroke-width="2"/></svg>';
 const heading=(title,sub)=>`<div class="eyebrow">HOME TRAINING</div><h1>${title}</h1><p class="muted">${sub}</p>`;
@@ -54,10 +54,10 @@ function loadModel(){
  if(model)return Promise.resolve(model);if(modelLoading)return modelLoading;
  modelLoading=new Promise((resolve,reject)=>{
   const bases=['https://cdn.jsdelivr.net/npm/@mediapipe/pose@0.5.1675469404/','https://unpkg.com/@mediapipe/pose@0.5.1675469404/'];
-  const setup=base=>{try{model=new Pose({locateFile:f=>new URL(f,base).href});const complexity=(navigator.hardwareConcurrency||4)<=6?0:1;model.setOptions({modelComplexity:complexity,smoothLandmarks:true,minDetectionConfidence:.5,minTrackingConfidence:.5});model.onResults(onPose);resolve(model);}catch(e){reject(e);}};
-  if(window.Pose){setup(bases[0]);return;}
+  const setup=async index=>{const base=bases[index];let instance;try{instance=new Pose({locateFile:f=>new URL(f,base).href});loadingPose=instance;const complexity=(navigator.hardwareConcurrency||4)<=6?0:1;instance.setOptions({modelComplexity:complexity,smoothLandmarks:true,minDetectionConfidence:.5,minTrackingConfidence:.5});instance.onResults(onPose);if(typeof instance.initialize==='function')await withTimeout(instance.initialize(),30000,'姿态模型初始化超时。');model=instance;loadingPose=null;resolve(instance);}catch(e){try{const closing=instance?.close?.();closing?.catch?.(()=>{});}catch{}if(loadingPose===instance)loadingPose=null;if(index+1<bases.length){setup(index+1);return;}reject(new Error('姿态模型初始化失败。请检查模型资源网络，或用 Safari 重新打开。 '+(e?.message||'')));}};
+  if(window.Pose){setup(0);return;}
   const previous=document.querySelector('script[data-pose]');if(previous)previous.remove();
-  const load=index=>{if(index>=bases.length){reject(new Error('识别模型资源无法连接。请检查网络后重试，或切换手动跟练。'));return;}const tag=document.createElement('script');tag.dataset.pose='true';tag.src=new URL('pose.js',bases[index]).href;tag.onload=()=>setup(bases[index]);tag.onerror=()=>{tag.remove();load(index+1);};document.head.appendChild(tag);};load(0);
+  const load=index=>{if(index>=bases.length){reject(new Error('识别模型资源无法连接。请检查网络后重试，或切换手动跟练。'));return;}const tag=document.createElement('script');tag.dataset.pose='true';tag.src=new URL('pose.js',bases[index]).href;let done=false;const timeout=setTimeout(()=>{if(done)return;done=true;tag.remove();load(index+1);},15000);tag.onload=()=>{if(done)return;done=true;clearTimeout(timeout);setup(index);};tag.onerror=()=>{if(done)return;done=true;clearTimeout(timeout);tag.remove();load(index+1);};document.head.appendChild(tag);};load(0);
  }).finally(()=>modelLoading=null);return modelLoading;
 }
 function withTimeout(p,ms,message){let t;return Promise.race([p,new Promise((_,reject)=>t=setTimeout(()=>reject(new Error(message)),ms))]).finally(()=>clearTimeout(t));}
@@ -77,17 +77,19 @@ async function beginSource(){
  const token=++epoch;inferenceBlocked=false;session.status='loading';$('#state').textContent='正在准备';$('#pause').disabled=true;$('#recovery').hidden=true;
  try{
   if(session.mode!=='manual'){
-   const v=$('#video');let modelPromise;
+   const v=$('#video');
    v.muted=true;v.playsInline=true;v.autoplay=true;v.setAttribute('playsinline','');v.setAttribute('webkit-playsinline','');
    v.onerror=()=>fail(new Error('摄像头画面无法读取。请重新尝试，或切换手动跟练。'));
    if(session.mode==='camera'){
     if(!cameraEnvironment())throw new Error('摄像头需要 HTTPS 网页，或在本机使用 localhost 打开。请部署到安全网页后再试。');
     if(!navigator.mediaDevices?.getUserMedia)throw new Error('此浏览器没有提供摄像头接口。请更新浏览器，或改用手动跟练。');
-    feedback('请在浏览器弹窗中允许摄像头。正在并行准备识别模型…');
+    feedback('请在浏览器弹窗中允许摄像头。');
     const cameraPromise=navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:session.facing},width:{ideal:640},height:{ideal:480}},audio:false}).then(async s=>{if(token!==epoch){s.getTracks().forEach(t=>t.stop());return s;}stream=s;v.srcObject=s;v.addEventListener('loadeddata',()=>{const stage=$('#videoStage');if(stage&&v.videoWidth&&v.videoHeight)stage.style.aspectRatio=`${v.videoWidth} / ${v.videoHeight}`;$('#placeholder').hidden=true;},{once:true});await withTimeout(v.play(),12000,'手机浏览器未能播放摄像头画面。请保持页面在前台后重试。');return s;});
-    modelPromise=withTimeout(loadModel(),25000,'识别模型加载超时。请检查网络后重试，或切换手动跟练。');
-    const [loadedModel, cameraStream]=await Promise.all([modelPromise,withTimeout(cameraPromise,30000,'等待摄像头授权超时。请检查浏览器权限后重试。')]);
-    model=loadedModel;if(token!==epoch){cameraStream.getTracks().forEach(t=>t.stop());return;}
+    const cameraStream=await withTimeout(cameraPromise,30000,'等待摄像头授权超时。请检查浏览器权限后重试。');
+    if(token!==epoch){cameraStream.getTracks().forEach(t=>t.stop());return;}
+    feedback('摄像头已连接，正在初始化姿态模型。手机首次加载可能较慢，请保持页面在前台。');
+    try{model=await withTimeout(loadModel(),95000,'姿态模型初始化超时。');}catch(modelError){if(token!==epoch)return;const pending=loadingPose;loadingPose=null;modelLoading=null;model=null;try{const closing=pending?.close?.();closing?.catch?.(()=>{});}catch{}inferenceBlocked=true;session.status='running';session.lastTick=performance.now();$('#state').textContent='模型未就绪';$('#pause').disabled=false;$('#pause').textContent='暂停';$('#recovery').hidden=false;feedback('摄像头已开启，但姿态模型没有完成初始化。画面会保持开启，目前无法识别动作；可重试或切换手动跟练。','error');timer=setInterval(updateClock,250);return;}
+    if(token!==epoch){cameraStream.getTracks().forEach(t=>t.stop());return;}
    }else{feedback('正在加载识别模型…');await withTimeout(loadModel(),25000,'识别模型加载超时。请检查网络后重试，或切换手动跟练。');if(token!==epoch)return;}
    if(session.mode!=='camera')await withTimeout(v.play(),12000,'无法播放画面，请检查摄像头或视频文件。');
    await withTimeout(new Promise((resolve,reject)=>{if(v.videoWidth&&v.readyState>=2)return resolve();v.addEventListener('loadeddata',resolve,{once:true});v.addEventListener('error',()=>reject(new Error('已连接摄像头，但未收到可显示的画面。请重试或切换手动跟练。')),{once:true});}),10000,'已允许摄像头，但浏览器没有收到画面。请关闭其他占用摄像头的程序后重试。');if(token!==epoch)return;
