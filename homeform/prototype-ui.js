@@ -14,21 +14,59 @@
   const badge = text => `<span class="badge">${text}</span>`;
   const link = (route, text, primary=false) => `<button data-nav="${route}" class="${primary?'primary':''}">${text}</button>`;
   const cardHead = (kicker, title, desc) => `<div class="page-head"><span class="eyebrow">${kicker}</span><h1>${title}</h1><p class="muted">${desc}</p></div>`;
-  const exerciseCard = (key, e, action='movement') => `<button class="exercise-card" data-exercise="${key}"><span class="exercise-art art-${key}"><i>${e.icon}</i><b>${e.tag}</b></span><span class="exercise-meta"><strong>${e.name}</strong><small>${e.intro}</small><em>${e.equipment} · ${e.time}</em></span><span class="arrow">›</span></button>`;
+  const exerciseCard = (key, e, action='movement') => `<div class="exercise-card-shell"><button class="exercise-card" data-exercise="${key}"><span class="exercise-art art-${key}"><i>${e.icon}</i><b>${e.tag}</b></span><span class="exercise-meta"><strong>${e.name}</strong><small>${e.intro}</small><em>${e.equipment} · ${e.time}</em></span><span class="arrow">›</span></button><button class="favorite-toggle" data-favorite="${key}" aria-label="${favorites.includes(key)?'取消收藏':'收藏'}${e.name}" aria-pressed="${favorites.includes(key)}">${favorites.includes(key)?'♥':'♡'}</button></div>`;
   const savedPlan = () => { try { return JSON.parse(localStorage.getItem('homeform.plan.v2')) || {goal:'开始活动',minutes:10,weekly:3}; } catch { return {goal:'开始活动',minutes:10,weekly:3}; } };
   const records = () => { try { const r=JSON.parse(localStorage.getItem('homeform.records.v2'))||[]; return Array.isArray(r)?r.filter(x=>!x.demo):[]; } catch { return []; } };
   const weekLabel = ['一','二','三','四','五','六','日'];
+  const readLocal = (key, fallback) => { try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; } };
+  let onboardingStep = 0;
+  let onboardingDraft = {...{goal:'建立运动习惯',experience:'刚开始',minutes:10,weekly:3,equipment:'无需器械',needs:['不想去健身房','偏好独自训练'],days:[1,3,5]},...readLocal('homeform.profile.v1',{})};
+  if (!['建立运动习惯','改善体能','增强力量','放松减压'].includes(onboardingDraft.goal)) onboardingDraft.goal='建立运动习惯';
+  if (!['刚开始','偶尔运动','有规律训练'].includes(onboardingDraft.experience)) onboardingDraft.experience='刚开始';
+  if (![5,10,15,20].includes(Number(onboardingDraft.minutes))) onboardingDraft.minutes=10;
+  if (![2,3,4,5].includes(Number(onboardingDraft.weekly))) onboardingDraft.weekly=3;
+  if (!['无需器械','瑜伽垫','少量器材'].includes(onboardingDraft.equipment)) onboardingDraft.equipment='无需器械';
+  if (!Array.isArray(onboardingDraft.needs)) onboardingDraft.needs=[];
+  onboardingDraft.needs=onboardingDraft.needs.filter(n=>['不想去健身房','偏好独自训练','时间零碎','居住空间较小','不想买器械','希望低强度开始'].includes(n));
+  let favorites = readLocal('homeform.favorites.v1', []);
+  if (!Array.isArray(favorites)) favorites = [];
+  let restTimer = null;
+  let restRemaining = 30;
   const markTab = route => document.querySelectorAll('.bottom button').forEach(b=>{if(b.dataset.nav===route)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});
   const render = ({current, plan, records: allRecords, own, totalMinutes, nav, heading, figure, escapeHTML}) => {
     const r = records();
+    const profileIsSaved = !!localStorage.getItem('homeform.profile.v1');
     const dayButtons = weekLabel.map((d,i)=>`<button class="week-day ${selectedDay===i+1?'selected':''}" data-day="${i+1}"><small>周${d}</small><b>${i+9}</b><i>${[1,3,5].includes(i+1)?'训练':'休息'}</i></button>`).join('');
     const recent = r.slice().reverse().slice(0,3);
     const daily = selectedDay===1 || selectedDay===3 || selectedDay===5;
+    if (current === 'welcome') {
+      markTab(null);
+      document.querySelector('#app').innerHTML = `<section class="welcome welcome-start"><div>${badge('HOMEFORM · 居家训练')}<h1>按自己的节奏，开始动起来。</h1><p>为不想去健身房、时间零碎、偏好独处或刚开始运动的人，提供轻量且可调整的居家训练路径。</p><div class="welcome-actions"><button class="primary" data-nav="onboarding">设置我的训练偏好</button><button data-nav="home">直接以访客体验</button></div><small class="muted">无需注册；计划与记录保存在当前设备。摄像头只在你主动开启时申请权限。</small></div><div class="home-illustration"><div class="sun"></div><div class="person">${figure}</div><span>空间小、时间少，也能开始</span></div></section><section class="card start-choices"><h2>从适合自己的方式开始</h2><div class="start-choice-grid"><article><b>短时开始</b><p>选择 5–20 分钟，按今天的空闲时间安排。</p></article><article><b>不去健身房</b><p>无需社交、无需器械，也能独立完成练习。</p></article><article><b>识别可选</b><p>可用摄像头辅助或手动跟练；不开摄像头也能完成。</p></article></div></section>`;
+      return true;
+    }
+    if (current === 'onboarding') {
+      markTab(null);
+      const p = onboardingDraft;
+      const progress = `<div class="setup-progress"><span>第 ${onboardingStep+1} / 3 步</span><div><i style="width:${(onboardingStep+1)*33.34}%"></i></div></div>`;
+      const goalOptions = ['建立运动习惯','改善体能','增强力量','放松减压'];
+      const needOptions = ['不想去健身房','偏好独自训练','时间零碎','居住空间较小','不想买器械','希望低强度开始'];
+      const check = (name, value, checked) => `<label class="choice-tile"><input type="checkbox" name="${name}" value="${value}" ${checked?'checked':''}><span>${value}</span></label>`;
+      let stepContent = '';
+      if (onboardingStep === 0) stepContent = `<section class="card"><span class="eyebrow">01 · 训练目标</span><h2>你希望从训练中获得什么？</h2><p class="muted">选择最重要的一项，之后可以修改。</p><div class="goal-grid">${goalOptions.map(g=>`<label class="goal-option"><input type="radio" name="profileGoal" value="${g}" ${p.goal===g?'checked':''}><span><b>${g}</b><small>${g==='建立运动习惯'?'从容易坚持的小目标开始':g==='改善体能'?'循序渐进提升日常活动能力':g==='增强力量'?'通过基础动作建立力量': '选择轻松、舒缓的活动节奏'}</small></span></label>`).join('')}</div><label for="profileExperience">目前的运动经验</label><select id="profileExperience"><option ${p.experience==='刚开始'?'selected':''}>刚开始</option><option ${p.experience==='偶尔运动'?'selected':''}>偶尔运动</option><option ${p.experience==='有规律训练'?'selected':''}>有规律训练</option></select></section>`;
+      if (onboardingStep === 1) stepContent = `<section class="card"><span class="eyebrow">02 · 现实条件</span><h2>哪些情况更符合你？</h2><p class="muted">可多选。这些选择用于调整推荐，不是限制。</p><div class="needs-grid">${needOptions.map(n=>check('profileNeeds',n,p.needs.includes(n))).join('')}</div><div class="setup-fields"><label>每次可投入时间<select id="profileMinutes">${[5,10,15,20].map(n=>`<option value="${n}" ${Number(p.minutes)===n?'selected':''}>${n} 分钟</option>`).join('')}</select></label><label>每周训练频率<select id="profileWeekly">${[2,3,4,5].map(n=>`<option value="${n}" ${Number(p.weekly)===n?'selected':''}>${n} 次</option>`).join('')}</select></label><label>器材条件<select id="profileEquipment">${['无需器械','瑜伽垫','少量器材'].map(v=>`<option ${p.equipment===v?'selected':''}>${v}</option>`).join('')}</select></label></div></section>`;
+      if (onboardingStep === 2) {
+        const recommended = p.needs.includes('希望低强度开始') || p.experience==='刚开始' ? ['徒手深蹲','平板支撑','跪姿俯卧撑'] : ['徒手深蹲','交替弓步','跪姿俯卧撑'];
+        stepContent = `<section class="card plan-preview-card"><span class="eyebrow">03 · 你的起步方案</span><h2>${p.goal} · 每次 ${p.minutes} 分钟</h2><p class="muted">根据你选择的时间、经验和环境生成，可随时调整。</p><div class="preview-stats"><div><b>${p.weekly} 次</b><small>每周安排</small></div><div><b>${p.equipment}</b><small>器材条件</small></div><div><b>${p.experience}</b><small>运动经验</small></div></div><h3>建议从这些动作开始</h3><div class="preview-moves">${recommended.map((n,i)=>`<div><i>0${i+1}</i><span>${n}<small>${i===0?'下肢基础':i===1?'核心稳定':'上肢入门'}</small></span></div>`).join('')}</div><p class="notice">${p.needs.includes('偏好独自训练')?'方案支持独立完成，不含社交或排行要求。':'可以在自己的空间独立完成。'}摄像头识别为可选项，手动跟练始终可用。</p></section>`;
+      }
+      document.querySelector('#app').innerHTML = `${cardHead('GET STARTED','先了解你的训练偏好','不需要填写姓名、手机号或健康隐私信息。')} ${progress}${stepContent}<div class="onboarding-actions">${onboardingStep>0?'<button data-onboard-prev>上一步</button>':''}${onboardingStep<2?'<button class="primary" data-onboard-next>继续</button>':'<button class="primary" data-onboard-save>保存方案并开始</button>'}</div><button class="text-button" data-nav="home">跳过设置，直接访客体验</button>`;
+      return true;
+    }
     if (current === 'home') {
       const count = r.length, mins = Math.floor(r.reduce((n,x)=>n+(x.elapsedMs||0),0)/60000);
       markTab('home');
       document.querySelector('#app').innerHTML = `<section class="welcome"><div>${badge('今天也可以从一点点开始')}<h1>今天，动一动就好。</h1><p>不用器械，也不用和别人比较。按自己的节奏完成一小段居家训练。</p><div class="welcome-actions">${link('plan','查看本周计划',true)}${link('train','选一个动作')}</div></div><div class="home-illustration"><div class="sun"></div><div class="person">${figure}</div><span>轻一点，也算开始</span></div></section>
-        <div class="section-title"><div><span class="eyebrow">TODAY</span><h2>今日状态</h2></div><button class="text-button" data-nav="setup">调整目标　›</button></div>
+         <section class="card personal-plan-callout"><div><span class="eyebrow">YOUR PACE</span><h2>${profileIsSaved?`按你的节奏 · ${esc(onboardingDraft.goal)}`:'第一次使用？先设置适合你的训练'}</h2><p class="muted">${profileIsSaved?`${esc(onboardingDraft.experience)} · 每次 ${Number(onboardingDraft.minutes)||10} 分钟 · ${onboardingDraft.needs.slice(0,2).map(esc).join(' / ')}`:'告诉我你的时间、运动经验和居家条件，生成可调整的起步安排。'}</p></div>${link(profileIsSaved?'onboarding':'welcome',profileIsSaved?'调整偏好':'开始设置',true)}</section>
+         <div class="section-title"><div><span class="eyebrow">TODAY</span><h2>今日状态</h2></div><button class="text-button" data-nav="setup">调整目标　›</button></div>
         <section class="card status-card"><div class="status-top"><div><b>本周已完成 ${count} 次</b><small>目标每周 ${plan.weekly} 次 · ${plan.goal}</small></div><div class="ring" style="--progress:${Math.min(100,Math.round(count/Math.max(1,plan.weekly)*100))}%"><span>${Math.min(count,plan.weekly)}<small>/${plan.weekly}</small></span></div></div><div class="progress"><span style="width:${Math.min(100,Math.round(count/Math.max(1,plan.weekly)*100))}%"></span></div><div class="stats-inline"><span><b>${mins}</b>本周分钟</span><span><b>${count}</b>训练次数</span><span><b>${plan.minutes}</b>单次目标分钟</span></div></section>
         <div class="section-title"><div><span class="eyebrow">QUICK START</span><h2>快速开始</h2></div><button class="text-button" data-nav="train">全部动作　›</button></div><div class="quick-grid">${Object.entries(exercises).map(([k,e])=>exerciseCard(k,e)).join('')}</div>
         <div class="section-title"><div><span class="eyebrow">YOUR PLAN</span><h2>我的训练计划</h2></div><button class="text-button" data-nav="plan">查看全部　›</button></div><section class="card plan-preview"><div class="plan-preview-head"><div>${badge('本周安排')}<h3>${plan.goal} · 每次 ${plan.minutes} 分钟</h3><p class="muted">每周 ${plan.weekly} 次，休息日也可以灵活调整。</p></div><div class="plan-icon">周</div></div><div class="mini-week">${weekButtons(dayButtons)}</div><button class="primary wide" data-nav="plan">进入本周计划</button></section>
@@ -55,7 +93,7 @@
     if (current === 'movement') {
       markTab('train');
       const e=exercises[selected]||exercises.squat;
-      document.querySelector('#app').innerHTML = `${link('train','‹ 返回动作列表')}<section class="movement-hero"><div class="movement-art art-${selected}"><i>${e.icon}</i><b>${e.tag}</b></div><div>${badge(e.time)}<h1>${e.name}</h1><p>${e.intro}</p><div class="chip-row">${badge(e.equipment)}${badge('可手动跟练')}</div></div></section><div class="movement-columns"><section class="card"><div class="section-title compact"><div><span class="eyebrow">HOW TO</span><h2>动作步骤</h2></div></div>${e.focus.map((x,i)=>`<div class="instruction-row"><span>0${i+1}</span><b>${x}</b></div>`).join('')}</section><section class="card"><span class="eyebrow">MOVE SAFELY</span><h2>练习提醒</h2><ul class="plain-list">${e.errors.map(x=>`<li>${x}</li>`).join('')}</ul><p class="notice">如感到疼痛、头晕或不适，请立刻停止。动作提示仅用于帮助理解，不替代专业指导。</p></section></div><section class="sticky-cta"><div><b>${e.name}</b><small>${e.camera?'手动跟练或摄像头辅助':'手动跟练'} · 可随时暂停</small></div>${link('prepare','开始练习',true)}</section>`;
+      document.querySelector('#app').innerHTML = `${link('train','‹ 返回动作列表')}<section class="movement-hero"><div class="movement-art art-${selected}"><i>${e.icon}</i><b>${e.tag}</b></div><div>${badge(e.time)}<h1>${e.name}</h1><p>${e.intro}</p><div class="chip-row">${badge(e.equipment)}${badge('可手动跟练')}<button class="favorite-action" data-favorite="${selected}" aria-pressed="${favorites.includes(selected)}">${favorites.includes(selected)?'♥ 已收藏':'♡ 收藏动作'}</button></div></div></section><div class="movement-columns"><section class="card"><div class="section-title compact"><div><span class="eyebrow">HOW TO</span><h2>动作步骤</h2></div></div>${e.focus.map((x,i)=>`<div class="instruction-row"><span>0${i+1}</span><b>${x}</b></div>`).join('')}</section><section class="card"><span class="eyebrow">MOVE SAFELY</span><h2>练习提醒</h2><ul class="plain-list">${e.errors.map(x=>`<li>${x}</li>`).join('')}</ul><p class="notice">如感到疼痛、头晕或不适，请立刻停止。动作提示仅用于帮助理解，不替代专业指导。</p></section></div><section class="sticky-cta"><div><b>${e.name}</b><small>${e.camera?'手动跟练或摄像头辅助':'手动跟练'} · 可随时暂停</small></div>${link('prepare','开始练习',true)}</section>`;
       return true;
     }
     if (current === 'prepare') {
@@ -67,7 +105,7 @@
     if (current === 'mine') {
       markTab('mine');
       const count=r.length, mins=Math.floor(r.reduce((n,x)=>n+(x.elapsedMs||0),0)/60000);
-      document.querySelector('#app').innerHTML = `${cardHead('MY SPACE','我的','查看自己的训练记录与偏好设置。数据仅保存在当前设备。')}<section class="profile-card"><div class="avatar">我</div><div><b>本地访客</b><small>不用注册 · 记录保存在本浏览器</small></div><span class="profile-tag">HOMEFORM</span></section><section class="card"><span class="eyebrow">MY PROGRESS</span><h2>我的训练概览</h2><div class="stats-inline large-stats"><span><b>${count}</b>完成训练</span><span><b>${mins}</b>累计分钟</span><span><b>${plan.weekly}</b>每周目标</span></div>${link('history','查看训练记录　›')}</section><section class="card list my-menu"><button class="menu-row" data-nav="history"><span class="menu-icon">▤</span><span><b>训练记录</b><small>回看每次练习与个人感受</small></span><i>›</i></button><button class="menu-row" data-nav="plan"><span class="menu-icon">▦</span><span><b>我的训练计划</b><small>每周安排与今日动作</small></span><i>›</i></button><button class="menu-row" data-nav="settings"><span class="menu-icon">⚙</span><span><b>偏好与隐私</b><small>提醒、语音与本地数据说明</small></span><i>›</i></button><button class="menu-row" id="export"><span class="menu-icon">⇩</span><span><b>导出我的训练数据</b><small>以 JSON 文件保存到本设备</small></span><i>›</i></button></section>`;
+      document.querySelector('#app').innerHTML = `${cardHead('MY SPACE','我的','查看自己的训练记录与偏好设置。数据仅保存在当前设备。')}<section class="profile-card"><div class="avatar">我</div><div><b>本地访客</b><small>${profileIsSaved?`${esc(onboardingDraft.goal)} · ${esc(onboardingDraft.experience)}`:'不用注册 · 记录保存在本浏览器'}</small></div><span class="profile-tag">HOMEFORM</span></section><section class="card"><span class="eyebrow">MY PROGRESS</span><h2>我的训练概览</h2><div class="stats-inline large-stats"><span><b>${count}</b>完成训练</span><span><b>${mins}</b>累计分钟</span><span><b>${plan.weekly}</b>每周目标</span></div><div class="mine-shortcuts">${link('progress','查看训练进度　›')}${link('history','查看训练记录　›')}</div></section><section class="card list my-menu"><button class="menu-row" data-nav="history"><span class="menu-icon">▤</span><span><b>训练记录</b><small>回看每次练习与个人感受</small></span><i>›</i></button><button class="menu-row" data-nav="favorites"><span class="menu-icon">♡</span><span><b>收藏动作</b><small>快速找到自己常练的动作</small></span><i>›</i></button><button class="menu-row" data-nav="plan"><span class="menu-icon">▦</span><span><b>我的训练计划</b><small>每周安排与今日动作</small></span><i>›</i></button><button class="menu-row" data-nav="onboarding"><span class="menu-icon">◎</span><span><b>训练目标与偏好</b><small>按实际时间和居家条件更新方案</small></span><i>›</i></button><button class="menu-row" data-nav="reminders"><span class="menu-icon">◷</span><span><b>训练提醒</b><small>设置提醒偏好与训练时间</small></span><i>›</i></button><button class="menu-row" data-nav="settings"><span class="menu-icon">⚙</span><span><b>设置与隐私</b><small>语音、摄像头与本地数据</small></span><i>›</i></button><button class="menu-row" id="export"><span class="menu-icon">⇩</span><span><b>导出我的训练数据</b><small>以 JSON 文件保存到本设备</small></span><i>›</i></button></section>`;
       return true;
     }
     if (current === 'history') {
@@ -78,7 +116,40 @@
     if (current === 'settings') {
       markTab('mine');
       const pref=localStorage.getItem('homeform.reminder')==='true';
-      document.querySelector('#app').innerHTML = `${link('mine','‹ 返回我的')} ${cardHead('PREFERENCES','偏好与隐私','管理本设备上的原型偏好。这里不会创建账号或上传训练数据。')}<section class="card list preference-list"><label class="setting-row"><span><b>训练语音提示</b><small>动作识别时播报状态与基本提示</small></span><input id="voiceSetting" type="checkbox" ${localStorage.getItem('homeform.voice')!=='false'?'checked':''}></label><label class="setting-row"><span><b>训练提醒（原型设置）</b><small>仅记录偏好，不会发送通知</small></span><input id="reminderSetting" type="checkbox" ${pref?'checked':''}></label><div class="setting-row"><span><b>摄像头权限</b><small>只有你主动选择识别时，浏览器才申请授权</small></span>${badge('默认关闭')}</div><div class="setting-row"><span><b>数据与隐私</b><small>计划、记录保存在当前浏览器，可在本页清除</small></span><button id="clearData" class="quiet">清除本地数据</button></div></section><p class="notice">这是课程原型，不提供医疗建议；摄像头识别只提供各动作的基础计次或保持参考。</p>`;
+      document.querySelector('#app').innerHTML = `${link('mine','‹ 返回我的')} ${cardHead('PREFERENCES','设置与隐私','管理训练语音、计划提醒、摄像头权限与本地数据。')}<section class="card list preference-list"><label class="setting-row"><span><b>训练语音提示</b><small>动作识别时播报开始、计次、纠正与结束状态</small></span><input id="voiceSetting" type="checkbox" ${localStorage.getItem('homeform.voice')!=='false'?'checked':''}></label><button class="menu-row" data-nav="reminders"><span class="menu-icon">◷</span><span><b>训练提醒</b><small>${pref?'已保存提醒偏好':'还未设置提醒'}</small></span><i>设置 ›</i></button><button class="menu-row" data-nav="privacy"><span class="menu-icon">◉</span><span><b>摄像头与隐私</b><small>授权时机、本地处理和数据保存位置</small></span><i>查看 ›</i></button><div class="setting-row"><span><b>本地训练数据</b><small>计划、收藏与记录保存在当前浏览器</small></span><div class="inline-actions"><button id="export" class="quiet">导出</button><button id="clearData" class="quiet">清除</button></div></div></section><p class="notice">原型中的动作识别提供基础计次与提示，不代表专业动作评估，也不提供医疗建议。</p>`;
+      return true;
+    }
+    if (current === 'favorites') {
+      markTab('mine');
+      const items = favorites.filter(k=>exercises[k]);
+      document.querySelector('#app').innerHTML = `${link('mine','‹ 返回我的')} ${cardHead('SAVED MOVES','收藏动作','收藏适合自己的动作，之后可以直接开始练习。')}<section class="exercise-grid">${items.length?items.map(k=>exerciseCard(k,exercises[k])).join(''):`<div class="empty"><b>还没有收藏动作</b><small>在动作详情或动作卡片上点收藏，即可放到这里。</small>${link('train','去动作库看看',true)}</div>`}</section>`;
+      return true;
+    }
+    if (current === 'progress') {
+      markTab('mine');
+      const now = new Date(); now.setHours(12,0,0,0);
+      const monday = d => { const x=new Date(d);x.setDate(x.getDate()-((x.getDay()+6)%7));x.setHours(0,0,0,0);return x; };
+      const start=monday(now), weeks=[];
+      for(let i=3;i>=0;i--){const a=new Date(start);a.setDate(a.getDate()-i*7);const b=new Date(a);b.setDate(b.getDate()+7);const rows=r.filter(x=>{const d=new Date(x.createdAt);return d>=a&&d<b;});weeks.push({label:`${a.getMonth()+1}/${a.getDate()}`,count:rows.length,mins:Math.floor(rows.reduce((n,x)=>n+(x.elapsedMs||0),0)/60000)});}
+      const max=Math.max(1,...weeks.map(x=>x.mins));
+      document.querySelector('#app').innerHTML = `${link('mine','‹ 返回我的')} ${cardHead('YOUR PROGRESS','训练进度','只用你保存的记录展示趋势；没有记录时不会补造数据。')}<section class="card progress-overview"><div><span class="eyebrow">累计记录</span><b>${r.length} 次</b><small>${Math.floor(r.reduce((n,x)=>n+(x.elapsedMs||0),0)/60000)} 分钟</small></div><div><span class="eyebrow">当前周目标</span><b>${plan.weekly} 次</b><small>每次约 ${plan.minutes} 分钟</small></div></section><section class="card"><div class="row"><div><span class="eyebrow">LAST 4 WEEKS</span><h2>每周训练分钟</h2></div>${link('history','查看明细')}</div><div class="weekly-chart">${weeks.map(w=>`<div class="chart-column"><b>${w.mins}</b><div class="chart-track"><i style="height:${w.mins?Math.max(8,Math.round(w.mins/max*100)):0}%"></i></div><small>${w.label}</small><em>${w.count} 次</em></div>`).join('')}</div><p class="muted small">趋势只按本浏览器里已保存的真实训练记录计算。清除浏览器数据后，这些统计也会清除。</p></section><section class="card"><h2>继续保持自己的节奏</h2><p class="muted">休息日也属于计划的一部分。可以按今天状态减少动作或缩短时长。</p>${link('plan','查看本周计划',true)}</section>`;
+      return true;
+    }
+    if (current === 'reminders') {
+      markTab('mine');
+      const reminder=readLocal('homeform.reminder.v2',{enabled:false,time:'19:00',days:[1,3,5]});
+      if(!Array.isArray(reminder.days))reminder.days=[1,3,5];
+      document.querySelector('#app').innerHTML = `${link('mine','‹ 返回我的')} ${cardHead('TRAINING REMINDER','训练提醒','选择自己更容易开始的时间；这些偏好只保存在当前设备。')}<section class="card reminder-form"><label class="setting-row"><span><b>启用提醒偏好</b><small>此原型不会在后台推送通知</small></span><input id="reminderSetting" type="checkbox" ${reminder.enabled?'checked':''}></label><label for="reminderTime">提醒时间</label><input id="reminderTime" type="time" value="${reminder.time||'19:00'}"><label>提醒日期</label><div class="reminder-days">${weekLabel.map((d,i)=>`<label class="choice-tile"><input type="checkbox" name="reminderDay" value="${i+1}" ${reminder.days.includes(i+1)?'checked':''}><span>周${d}</span></label>`).join('')}</div><button class="primary wide" id="saveReminder">保存提醒偏好</button><p class="notice">这里只保存你选择的时间和日期，当前网页没有后台推送服务，因此不会在关闭网页后主动提醒。</p></section>`;
+      return true;
+    }
+    if (current === 'privacy') {
+      markTab('mine');
+      document.querySelector('#app').innerHTML = `${link('settings','‹ 返回设置')} ${cardHead('PRIVACY & CAMERA','摄像头与隐私','摄像头权限由你决定，拒绝授权也能手动完成训练。')}<section class="card privacy-sections"><article><span class="privacy-icon">◎</span><div><h2>摄像头只在训练时申请</h2><p>只有你点选“摄像头动作识别”后，浏览器才会弹出权限请求；页面进入后台时训练会暂停。</p></div></article><article><span class="privacy-icon">▣</span><div><h2>画面仅在当前设备处理</h2><p>训练画面不会被本应用录制或上传。识别模型通过网络加载，网络不可用时可以切换手动跟练。</p></div></article><article><span class="privacy-icon">▤</span><div><h2>计划与记录保存在本浏览器</h2><p>换设备或清理浏览器数据后，记录不会自动同步。可以先导出备份。</p></div></article></section><div class="privacy-buttons"><button id="export" class="primary">导出训练数据</button><button id="clearData">清除本地数据</button></div><p class="notice">识别提示仅用于原型体验，不替代专业教练或医疗建议。</p>`;
+      return true;
+    }
+    if (current === 'rest') {
+      markTab('train');
+      document.querySelector('#app').innerHTML = `${cardHead('RECOVERY','组间休息','暂停识别，休息时间可以按身体感受调整。')}<section class="card rest-card"><div class="rest-ring"><b id="restCountdown">00:30</b><small>建议休息</small></div><p class="muted">喝口水，放松肩颈。下一步继续 ${esc(window.getHomeformExercise?.().name||'本次动作')}。</p><div class="rest-choices"><button data-rest-seconds="15">再加 15 秒</button><button data-rest-seconds="30">再加 30 秒</button></div><div class="actions"><button id="restContinue" class="primary">继续训练</button><button id="restFinish">结束并查看总结</button></div></section>`;
       return true;
     }
     return false;
@@ -88,6 +159,13 @@
   window.homeformExercises=exercises;
   window.getHomeformExercise=()=>exercises[selected]||exercises.squat;
   window.getHomeformExerciseKey=()=>selected;
+  window.homeformShowRest=()=>{
+    const app=document.querySelector('#app');if(!app)return;
+    clearInterval(restTimer);restRemaining=30;
+    app.insertAdjacentHTML('beforeend',`<div class="rest-overlay" id="restOverlay" role="dialog" aria-modal="true" aria-labelledby="restTitle"><section class="rest-modal"><span class="eyebrow">RECOVERY</span><h2 id="restTitle">休息一下，恢复呼吸</h2><p class="muted">训练已暂停；次数与时长已保留。你可以延长休息，准备好后再继续。</p><div class="rest-ring"><b id="restCountdown">00:30</b><small>建议休息</small></div><div class="rest-choices"><button data-rest-seconds="15">再加 15 秒</button><button data-rest-seconds="30">再加 30 秒</button></div><div class="actions"><button id="restContinue" class="primary">继续训练</button><button id="restFinish">结束并查看总结</button></div></section></div>`);
+    const display=()=>{const el=document.querySelector('#restCountdown');if(el)el.textContent=`${String(Math.floor(restRemaining/60)).padStart(2,'0')}:${String(restRemaining%60).padStart(2,'0')}`;};
+    display();restTimer=setInterval(()=>{if(restRemaining>0)restRemaining--;display();if(restRemaining===0){clearInterval(restTimer);restTimer=null;const title=document.querySelector('#restTitle');if(title)title.textContent='休息结束，准备好后继续';}},1000);
+  };
   window.enhanceActiveUI=(mode)=>{
     if(mode==='manual'){
       const e=exercises[selected]||exercises.squat;
@@ -108,10 +186,28 @@
   };
   window.homeformSetExercise=(key)=>{if(!exercises[key])return;selected=key;localStorage.setItem('homeform.selectedExercise',key);location.hash='#movement';};
   document.addEventListener('click',e=>{
+    const fav=e.target.closest('[data-favorite]');if(fav){e.preventDefault();e.stopImmediatePropagation();const key=fav.dataset.favorite;favorites=favorites.includes(key)?favorites.filter(x=>x!==key):[...favorites,key];localStorage.setItem('homeform.favorites.v1',JSON.stringify(favorites));window.dispatchEvent(new HashChangeEvent('hashchange'));return;}
+    if(e.target.closest('[data-onboard-next]')||e.target.closest('[data-onboard-prev]')||e.target.closest('[data-onboard-save]')){
+      e.preventDefault();e.stopImmediatePropagation();
+      const selectedGoal=document.querySelector('[name="profileGoal"]:checked');if(selectedGoal)onboardingDraft.goal=selectedGoal.value;
+      const exp=document.querySelector('#profileExperience');if(exp)onboardingDraft.experience=exp.value;
+      const needs=[...document.querySelectorAll('[name="profileNeeds"]:checked')].map(x=>x.value);if(document.querySelector('[name="profileNeeds"]'))onboardingDraft.needs=needs;
+      if(document.querySelector('#profileMinutes'))onboardingDraft.minutes=Number(document.querySelector('#profileMinutes').value);
+      if(document.querySelector('#profileWeekly'))onboardingDraft.weekly=Number(document.querySelector('#profileWeekly').value);
+      if(document.querySelector('#profileEquipment'))onboardingDraft.equipment=document.querySelector('#profileEquipment').value;
+      if(e.target.closest('[data-onboard-prev]'))onboardingStep=Math.max(0,onboardingStep-1);
+      else if(e.target.closest('[data-onboard-next]'))onboardingStep=Math.min(2,onboardingStep+1);
+      else {localStorage.setItem('homeform.profile.v1',JSON.stringify(onboardingDraft));const newPlan={goal:onboardingDraft.goal,minutes:onboardingDraft.minutes,weekly:onboardingDraft.weekly,equipment:onboardingDraft.equipment};localStorage.setItem('homeform.plan.v2',JSON.stringify(newPlan));window.homeformUpdatePlan?.(newPlan);onboardingStep=0;location.hash='#home';}
+      window.dispatchEvent(new HashChangeEvent('hashchange'));return;
+    }
+    if(e.target.closest('#saveReminder')){e.preventDefault();e.stopImmediatePropagation();const days=[...document.querySelectorAll('[name="reminderDay"]:checked')].map(x=>Number(x.value));localStorage.setItem('homeform.reminder.v2',JSON.stringify({enabled:!!document.querySelector('#reminderSetting')?.checked,time:document.querySelector('#reminderTime')?.value||'19:00',days}));localStorage.setItem('homeform.reminder',String(!!document.querySelector('#reminderSetting')?.checked));window.dispatchEvent(new HashChangeEvent('hashchange'));return;}
+    if(e.target.closest('[data-rest-seconds]')){e.preventDefault();e.stopImmediatePropagation();restRemaining+=Number(e.target.closest('[data-rest-seconds]').dataset.restSeconds);const el=document.querySelector('#restCountdown');if(el)el.textContent=`${String(Math.floor(restRemaining/60)).padStart(2,'0')}:${String(restRemaining%60).padStart(2,'0')}`;return;}
+    if(e.target.closest('#restContinue')){e.preventDefault();e.stopImmediatePropagation();clearInterval(restTimer);restTimer=null;window.homeformContinueRest?.();return;}
+    if(e.target.closest('#restFinish')){e.preventDefault();e.stopImmediatePropagation();clearInterval(restTimer);restTimer=null;window.homeformFinishRest?.();return;}
     const x=e.target.closest('[data-exercise]');if(x){e.preventDefault();e.stopImmediatePropagation();window.homeformSetExercise(x.dataset.exercise);return;}
     const d=e.target.closest('[data-day]');if(d){e.preventDefault();e.stopImmediatePropagation();selectedDay=Number(d.dataset.day);localStorage.setItem('homeform.selectedDay',selectedDay);location.hash='#plan';window.dispatchEvent(new HashChangeEvent('hashchange'));return;}
     const c=e.target.closest('[data-category]');if(c){e.preventDefault();e.stopImmediatePropagation();category=c.dataset.category;location.hash='#train';window.dispatchEvent(new HashChangeEvent('hashchange'));return;}
-    if(e.target.closest('#clearData')){e.preventDefault();e.stopImmediatePropagation();if(confirm('清除本设备保存的 HOMEFORM 计划、偏好和训练记录？')){['homeform.records.v2','homeform.plan.v2','homeform.voice','homeform.reminder','homeform.selectedExercise'].forEach(k=>localStorage.removeItem(k));location.hash='#home';window.dispatchEvent(new HashChangeEvent('hashchange'));}return;}
+    if(e.target.closest('#clearData')){e.preventDefault();e.stopImmediatePropagation();if(confirm('清除本设备保存的 HOMEFORM 计划、偏好、收藏与训练记录？')){['homeform.records.v2','homeform.plan.v2','homeform.profile.v1','homeform.favorites.v1','homeform.voice','homeform.reminder','homeform.reminder.v2','homeform.selectedExercise'].forEach(k=>localStorage.removeItem(k));location.hash='#home';window.dispatchEvent(new HashChangeEvent('hashchange'));}return;}
   },true);
   document.addEventListener('change',e=>{
     if(e.target.name==='minutesPick'){const el=document.querySelector('#minutes');if(el)el.value=e.target.value;}
