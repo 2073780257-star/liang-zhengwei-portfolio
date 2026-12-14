@@ -90,7 +90,7 @@
     if (current === 'setup') {
       markTab('plan');
       const p=savedPlan();
-      document.querySelector('#app').innerHTML = `${cardHead('PLAN SETTINGS','设置训练偏好','设置你的目标与可投入时间，系统会用它安排每次训练。')}<form id="planForm" class="card preference-form"><label for="goal">训练目标</label><select id="goal">${['开始活动','增强力量','建立习惯','改善体能','放松舒展'].map(x=>`<option ${x===p.goal?'selected':''}>${x}</option>`).join('')}</select><label for="minutes">每次可投入时间</label><div class="segmented">${[5,10,15,20].map(n=>`<label><input type="radio" name="minutesPick" value="${n}" ${Number(p.minutes)===n?'checked':''}><span>${n} 分钟</span></label>`).join('')}</div><select id="minutes" hidden>${[5,10,15,20].map(n=>`<option ${Number(p.minutes)===n?'selected':''}>${n}</option>`).join('')}</select><label for="weekly">每周训练次数</label><div class="segmented">${[2,3,4,5].map(n=>`<label><input type="radio" name="weeklyPick" value="${n}" ${Number(p.weekly)===n?'checked':''}><span>${n} 次</span></label>`).join('')}</div><select id="weekly" hidden>${[2,3,4,5].map(n=>`<option ${Number(p.weekly)===n?'selected':''}>${n}</option>`).join('')}</select><label for="equipment">器材条件</label><select id="equipment">${['无需器械','瑜伽垫','少量器材'].map(x=>`<option ${x===(p.equipment||'无需器械')?'selected':''}>${x}</option>`).join('')}</select><p class="notice">无需注册。偏好与计划只保存在当前设备的浏览器。</p><div class="actions">${link('plan','取消') }<button class="primary" type="submit">保存我的计划</button></div></form>`;
+      document.querySelector('#app').innerHTML = `${cardHead('PLAN SETTINGS','设置训练偏好','设置你的目标与可投入时间，系统会用它安排每次训练。')}<form id="planForm" class="card preference-form"><label for="goal">训练目标</label><select id="goal">${['建立运动习惯','改善体能','增强力量','放松减压','开始活动','建立习惯','放松舒展'].map(x=>`<option ${x===p.goal?'selected':''}>${x}</option>`).join('')}</select><label for="minutes">每次可投入时间</label><div class="segmented">${[5,10,15,20].map(n=>`<label><input type="radio" name="minutesPick" value="${n}" ${Number(p.minutes)===n?'checked':''}><span>${n} 分钟</span></label>`).join('')}</div><select id="minutes" hidden>${[5,10,15,20].map(n=>`<option ${Number(p.minutes)===n?'selected':''}>${n}</option>`).join('')}</select><label for="weekly">每周训练次数</label><div class="segmented">${[2,3,4,5].map(n=>`<label><input type="radio" name="weeklyPick" value="${n}" ${Number(p.weekly)===n?'checked':''}><span>${n} 次</span></label>`).join('')}</div><select id="weekly" hidden>${[2,3,4,5].map(n=>`<option ${Number(p.weekly)===n?'selected':''}>${n}</option>`).join('')}</select><label for="equipment">器材条件</label><select id="equipment">${['无需器械','瑜伽垫','少量器材'].map(x=>`<option ${x===(p.equipment||'无需器械')?'selected':''}>${x}</option>`).join('')}</select><p class="notice">无需注册。偏好与计划只保存在当前设备的浏览器。</p><div class="actions">${link('plan','取消') }<button class="primary" type="submit">保存我的计划</button></div></form>`;
       return true;
     }
     if (current === 'train') {
@@ -168,9 +168,9 @@
   window.getHomeformExercise=()=>exercises[selected]||exercises.squat;
   window.getHomeformExerciseKey=()=>selected;
   window.homeformSyncPlanProfile=p=>{if(p&&typeof p==='object')onboardingDraft={...onboardingDraft,...p};};
-  window.homeformShowRest=()=>{
+  window.homeformShowRest=(seconds=30)=>{
     const app=document.querySelector('#app');if(!app)return;
-    clearInterval(restTimer);restRemaining=30;
+    clearInterval(restTimer);restRemaining=seconds;
     app.insertAdjacentHTML('beforeend',`<div class="rest-overlay" id="restOverlay" role="dialog" aria-modal="true" aria-labelledby="restTitle"><section class="rest-modal"><span class="eyebrow">RECOVERY</span><h2 id="restTitle">休息一下，恢复呼吸</h2><p class="muted">训练已暂停；次数与时长已保留。你可以延长休息，准备好后再继续。</p><div class="rest-ring"><b id="restCountdown">00:30</b><small>建议休息</small></div><div class="rest-choices"><button data-rest-seconds="15">再加 15 秒</button><button data-rest-seconds="30">再加 30 秒</button></div><div class="actions"><button id="restContinue" class="primary">继续训练</button><button id="restFinish">结束并查看总结</button></div></section></div>`);
     const display=()=>{const el=document.querySelector('#restCountdown');if(el)el.textContent=`${String(Math.floor(restRemaining/60)).padStart(2,'0')}:${String(restRemaining%60).padStart(2,'0')}`;};
     display();restTimer=setInterval(()=>{if(restRemaining>0)restRemaining--;display();if(restRemaining===0){clearInterval(restTimer);restTimer=null;const title=document.querySelector('#restTitle');if(title)title.textContent='休息结束，准备好后继续';}},1000);
@@ -193,7 +193,7 @@
     const e=exercises[selected]||exercises.squat;
     const feed=document.querySelector('#feedback');if(feed)feed.textContent=`已记录第 ${window.currentExerciseReps||1} 次${e.name}，保持舒适节奏。`;
   };
-  window.homeformSetExercise=(key)=>{if(!exercises[key])return;selected=key;localStorage.setItem('homeform.selectedExercise',key);location.hash='#movement';};
+  window.homeformSetExercise=(key,route='movement')=>{if(!exercises[key])return;selected=key;localStorage.setItem('homeform.selectedExercise',key);location.hash='#'+route;};
   document.addEventListener('click',e=>{
     const fav=e.target.closest('[data-favorite]');if(fav){e.preventDefault();e.stopImmediatePropagation();const key=fav.dataset.favorite;favorites=favorites.includes(key)?favorites.filter(x=>x!==key):[...favorites,key];localStorage.setItem('homeform.favorites.v1',JSON.stringify(favorites));window.dispatchEvent(new HashChangeEvent('hashchange'));return;}
     if(e.target.closest('[data-onboard-next]')||e.target.closest('[data-onboard-prev]')||e.target.closest('[data-onboard-save]')){
@@ -206,14 +206,14 @@
       if(document.querySelector('#profileEquipment'))onboardingDraft.equipment=document.querySelector('#profileEquipment').value;
       if(e.target.closest('[data-onboard-prev]'))onboardingStep=Math.max(0,onboardingStep-1);
       else if(e.target.closest('[data-onboard-next]'))onboardingStep=Math.min(2,onboardingStep+1);
-      else {localStorage.setItem('homeform.profile.v1',JSON.stringify(onboardingDraft));const newPlan={goal:onboardingDraft.goal,minutes:onboardingDraft.minutes,weekly:onboardingDraft.weekly,equipment:onboardingDraft.equipment};localStorage.setItem('homeform.plan.v2',JSON.stringify(newPlan));window.homeformUpdatePlan?.(newPlan);onboardingStep=0;location.hash='#home';}
+      else {localStorage.setItem('homeform.profile.v1',JSON.stringify(onboardingDraft));const newPlan={goal:onboardingDraft.goal,minutes:onboardingDraft.minutes,weekly:onboardingDraft.weekly,equipment:onboardingDraft.equipment,volumeAdjustment:0};localStorage.setItem('homeform.plan.v2',JSON.stringify(newPlan));window.homeformUpdatePlan?.(newPlan);onboardingStep=0;location.hash='#home';}
       window.dispatchEvent(new HashChangeEvent('hashchange'));return;
     }
     if(e.target.closest('#saveReminder')){e.preventDefault();e.stopImmediatePropagation();const days=[...document.querySelectorAll('[name="reminderDay"]:checked')].map(x=>Number(x.value));localStorage.setItem('homeform.reminder.v2',JSON.stringify({enabled:!!document.querySelector('#reminderSetting')?.checked,time:document.querySelector('#reminderTime')?.value||'19:00',days}));localStorage.setItem('homeform.reminder',String(!!document.querySelector('#reminderSetting')?.checked));window.dispatchEvent(new HashChangeEvent('hashchange'));return;}
     if(e.target.closest('[data-rest-seconds]')){e.preventDefault();e.stopImmediatePropagation();restRemaining+=Number(e.target.closest('[data-rest-seconds]').dataset.restSeconds);const el=document.querySelector('#restCountdown');if(el)el.textContent=`${String(Math.floor(restRemaining/60)).padStart(2,'0')}:${String(restRemaining%60).padStart(2,'0')}`;return;}
     if(e.target.closest('#restContinue')){e.preventDefault();e.stopImmediatePropagation();clearInterval(restTimer);restTimer=null;window.homeformContinueRest?.();return;}
     if(e.target.closest('#restFinish')){e.preventDefault();e.stopImmediatePropagation();clearInterval(restTimer);restTimer=null;window.homeformFinishRest?.();return;}
-    const x=e.target.closest('[data-exercise]');if(x){e.preventDefault();e.stopImmediatePropagation();window.homeformSetExercise(x.dataset.exercise);return;}
+    const x=e.target.closest('[data-exercise]');if(x){e.preventDefault();e.stopImmediatePropagation();window.homeformCancelCoach?.();window.homeformSetExercise(x.dataset.exercise);return;}
     const d=e.target.closest('[data-day]');if(d){e.preventDefault();e.stopImmediatePropagation();selectedDay=Number(d.dataset.day);localStorage.setItem('homeform.selectedDay',selectedDay);location.hash='#plan';window.dispatchEvent(new HashChangeEvent('hashchange'));return;}
     const c=e.target.closest('[data-category]');if(c){e.preventDefault();e.stopImmediatePropagation();category=c.dataset.category;location.hash='#train';window.dispatchEvent(new HashChangeEvent('hashchange'));return;}
     if(e.target.closest('#clearData')){e.preventDefault();e.stopImmediatePropagation();if(confirm('清除本设备保存的 HOMEFORM 计划、偏好、收藏与训练记录？')){['homeform.records.v2','homeform.plan.v2','homeform.profile.v1','homeform.favorites.v1','homeform.voice','homeform.reminder','homeform.reminder.v2','homeform.selectedExercise'].forEach(k=>localStorage.removeItem(k));location.hash='#home';window.dispatchEvent(new HashChangeEvent('hashchange'));}return;}
