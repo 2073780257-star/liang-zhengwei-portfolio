@@ -4,6 +4,21 @@
   const clamp = (value,min,max) => Math.max(min,Math.min(max,value));
   const localDate = date => `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`;
   const weekday = date => (date.getDay()+6)%7+1;
+  const completedSessions = records => {
+    const routines = new Map();
+    let standalone = 0;
+    for (const record of records) {
+      if (record.demo) continue;
+      const coach = record.coach;
+      if (!coach) { standalone++; continue; }
+      if (!coach.dayDate || !Number.isInteger(coach.moveIndex) || !Number.isInteger(coach.totalMoves)) continue;
+      const group = routines.get(coach.dayDate) || { total: coach.totalMoves, moves: new Set() };
+      group.total = Math.max(group.total, coach.totalMoves);
+      if (coach.setsDone >= coach.move?.sets) group.moves.add(coach.moveIndex);
+      routines.set(coach.dayDate, group);
+    }
+    return standalone + [...routines.values()].filter(group => group.moves.size >= group.total).length;
+  };
   const daysFor = (plan,profile) => {
     const weekly=clamp(Number(plan.weekly)||3,2,5);
     const chosen=Array.isArray(profile.days)?profile.days.map(Number).filter(x=>Number.isInteger(x)&&x>=1&&x<=7):[];
@@ -30,5 +45,5 @@
     const reason=`根据“${goal}”、${experience}、每次 ${minutes} 分钟及每周 ${days.length} 次的偏好安排。`;
     return {date:localDate(date),day,training,minutes,goal,experience,reason,moves,rest,slot,title:gentle?'轻量舒展':slot%2?'均衡与稳定':'基础力量与核心',warmup:'原地轻步或肩髋活动 1 分钟，逐渐进入状态。',cooldown:'慢走并自然呼吸 1 分钟；不适时及时停止。'};
   };
-  window.HomeformCoach={build,daysFor,localDate,weekday};
+  window.HomeformCoach={build,daysFor,localDate,weekday,completedSessions};
 })();

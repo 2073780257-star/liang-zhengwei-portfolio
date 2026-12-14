@@ -164,8 +164,8 @@ async function beginSource(){
    $('#placeholder').hidden=true;
    if(session.demo){v.pause();feedback('正在准备模型，准备完成后从视频开头播放…');await withTimeout(model.send({image:v}),30000,'模型初始化超时，请检查网络后重试。');if(token!==epoch)return;v.currentTime=0;await v.play();}
    v.onended=async()=>{if(inferencePromise)await inferencePromise.catch(()=>{});if(token===epoch&&session?.status==='running')finish();};
-  }else{$('#shallow').textContent='本组参考目标 8 次，按自己的状态完成。';$('#placeholder').hidden=false;}
-  session.status='running';session.lastTick=performance.now();$('#state').textContent='训练中';$('#pause').disabled=false;$('#pause').textContent='暂停';feedback(session.mode==='manual'?'完成一次后点击“完成一次 +1”。':poseWarmed?`请调整机位，确保${session.exercise}所需关节完整入镜。`:'摄像头已连接，正在准备首次识别。手机上首次加载可能较慢，请保持页面在前台。');counter.rearm();movementRecognizer?.rearm();lastFrame=-1;
+  }else{$('#shallow').textContent=session.exerciseKey==='plank'?'保持自然呼吸，按舒适时长支撑。':session.coach?`本组建议目标 ${session.coach.move.target} ${session.coach.move.unit}，按自己的状态完成。`:'按自己的节奏完成，随时可以暂停。';$('#placeholder').hidden=false;}
+  session.status='running';session.lastTick=performance.now();$('#state').textContent='训练中';$('#pause').disabled=false;$('#pause').textContent='暂停';feedback(session.mode==='manual'?(session.exerciseKey==='plank'?'计时已开始，请保持自然呼吸。':'完成一次后点击“完成一次 +1”。'):poseWarmed?`请调整机位，确保${session.exercise}所需关节完整入镜。`:'摄像头已连接，正在准备首次识别。手机上首次加载可能较慢，请保持页面在前台。');counter.rearm();movementRecognizer?.rearm();lastFrame=-1;
   timer=setInterval(updateClock,250);if(session.mode!=='manual')loop(token);
  }catch(e){if(token===epoch)fail(e);}
 }

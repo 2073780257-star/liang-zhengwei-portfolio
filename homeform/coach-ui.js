@@ -23,7 +23,11 @@
     }
     if(args.current==='prepare'){
       const run=window.homeformCoachContext?.(),move=run?.routine.moves[run.index];
-      if(move)app.querySelector('.page-head')?.insertAdjacentHTML('afterend',`<section class="card coach-prep"><span class="eyebrow">当天训练 · 动作 ${run.index+1} / ${run.routine.moves.length}</span><h2>${esc(move.name)}</h2><strong>${esc(description(move))}</strong><p>${esc(move.cue)}</p><p>降低难度：${esc(move.alternative)}</p><small>${run.index===0?esc(run.routine.warmup):'上一动作已保存，准备好后继续。'} 摄像头可选，手动跟练也能完成本组。</small></section>`);
+      if(move){
+        app.querySelector('.page-head')?.insertAdjacentHTML('afterend',`<section class="card coach-prep"><span class="eyebrow">当天训练 · 动作 ${run.index+1} / ${run.routine.moves.length}</span><h2>${esc(move.name)}</h2><strong>${esc(description(move))}</strong><p>${esc(move.cue)}</p><p>降低难度：${esc(move.alternative)}</p><small>${run.index===0?esc(run.routine.warmup):'上一动作已保存，准备好后继续。'} 摄像头可选，手动跟练也能完成本组。</small></section>`);
+        const dose=app.querySelector('.prepare-card .stats-inline span');
+        if(dose)dose.innerHTML=`<b>${move.sets}</b>组建议`;
+      }
     }
     if(args.current==='plan'){
       const chosen=Number(localStorage.getItem('homeform.selectedDay'))||HomeformCoach.weekday(new Date());
