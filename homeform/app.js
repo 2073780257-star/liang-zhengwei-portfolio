@@ -27,10 +27,15 @@ async function acquireScreenWakeLock(){
 function releaseScreenWakeLock(){const lock=wakeLock;wakeLock=null;if(lock&&!lock.released)lock.release().catch(()=>{});}
 function toast(t){$('#toast').textContent=t;$('#toast').style.display='block';clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('#toast').style.display='none',3500);}
 function go(to){if(session&&['running','paused','loading','error'].includes(session.status)){askEnd();return;}if(coachRun&&['home','plan','train'].includes(to))coachRun=null;current=to;history.replaceState(null,'','#'+to);render();scrollTo(0,0);}
-window.homeformStartPlan=routine=>{if(!routine?.moves?.length)return;const next=routine.moves.findIndex(move=>!records.some(item=>!item.demo&&item.coach?.dayDate===routine.date&&item.exerciseKey===move.key&&item.coach.setsDone>=item.coach.move.sets));const index=next<0?0:next;coachRun={routine,index};session=null;window.homeformSetExercise?.(routine.moves[index].key,'prepare');};
+window.homeformStartPlan=routine=>{
+ if(!routine?.moves?.length)return;
+ const index=routine.moves.findIndex((_,i)=>!HomeformCoach.moveCompleted(records,routine,i));
+ if(index<0)return;
+ coachRun={routine,index};session=null;window.homeformSetExercise?.(routine.moves[index].key,'prepare');
+};
 window.homeformCancelCoach=()=>{coachRun=null;};
 window.homeformCoachContext=()=>coachRun;
-const nextCoachIndex=()=>coachRun?coachRun.routine.moves.findIndex((move,index)=>index>coachRun.index&&!records.some(item=>!item.demo&&item.coach?.dayDate===coachRun.routine.date&&item.exerciseKey===move.key&&item.coach.setsDone>=item.coach.move.sets)):-1;
+const nextCoachIndex=()=>coachRun?coachRun.routine.moves.findIndex((_,index)=>index>coachRun.index&&!HomeformCoach.moveCompleted(records,coachRun.routine,index)):-1;
 function render(){
  if(window.renderExpanded?.({current,plan,records,own:own(),totalMinutes:totalMinutes(),nav,heading,figure,escapeHTML}))return;
  document.querySelectorAll('.bottom button').forEach(b=>{b.removeAttribute('aria-current');if(b.dataset.nav===(['detail','prepare','active'].includes(current)?'train':['history','record','result'].includes(current)?'mine':current))b.setAttribute('aria-current','page');});
@@ -50,8 +55,9 @@ function render(){
   if(more){const title=[...app.querySelectorAll('h2')].find(x=>x.textContent.includes('今天感觉如何'));if(title)title.textContent='继续完成当天训练';app.querySelector('.choice')?.remove();app.querySelector('#saveAndApply')?.remove();const save=app.querySelector('#save');if(save)save.textContent='保存并进入下一动作';}
  }
  if(current==='record'&&session?.coach&&coachRun&&nextCoachIndex()<0){
-  const completed=coachRun.routine.moves.filter(move=>records.some(item=>!item.demo&&item.coach?.dayDate===coachRun.routine.date&&item.exerciseKey===move.key&&item.coach.setsDone>=item.coach.move.sets));
-  app.querySelector('.card')?.insertAdjacentHTML('afterbegin',`<section class="coach-result"><b>当天训练 ${completed.length} / ${coachRun.routine.moves.length} 个动作完成</b><small>${completed.length===coachRun.routine.moves.length?'整套训练已完成，下一次建议按本周计划继续。':'已保存实际完成情况；未完成动作可在计划页继续查看。'}</small></section>`);
+  const routine=coachRun.routine;
+  const completed=routine.moves.filter((_,index)=>HomeformCoach.moveCompleted(records,routine,index));
+  app.querySelector('.card')?.insertAdjacentHTML('afterbegin',`<section class="coach-result"><b>当天训练 ${completed.length} / ${routine.moves.length} 个动作完成</b><small>${completed.length===routine.moves.length?`整套训练已完成。${escapeHTML(routine.cooldown)}`:'已保存实际完成情况；未完成动作可在计划页继续查看。'}</small></section>`);
  }
  app.focus({preventScroll:true});
 }
@@ -77,7 +83,8 @@ function feedback(text,kind='',speak=false,speechOptions={}){const f=$('#feedbac
 function feedbackPlanSuggestion(feeling,currentPlan=plan){
  const next={...currentPlan,minutes:Math.max(5,Math.min(20,Number(currentPlan.minutes)||10)),weekly:Math.max(2,Math.min(5,Number(currentPlan.weekly)||3)),volumeAdjustment:Math.max(-1,Math.min(1,Number(currentPlan.volumeAdjustment)||0))};
  if(feeling==='轻松'){
-  if(session?.coach&&(session.coach.setsDone<session.coach.move.sets||coachRun?.routine.moves.some((move,index)=>index<coachRun.index&&!records.some(item=>!item.demo&&item.coach?.dayDate===coachRun.routine.date&&item.exerciseKey===move.key&&item.coach.setsDone>=item.coach.move.sets))))return{title:'先保持当前训练量',body:'当天还有动作或组数尚未完成，先按当前安排再练一次。',next,changed:false};
+  if(session?.coach&&(session.coach.setsDone<session.coach.move.sets||coachRun?.routine.moves.some((_,index)=>index!==coachRun.index&&!HomeformCoach.moveCompleted(records,coachRun.routine,index))))return{title:'先保持当前训练量',body:'当天还有动作或组数尚未完成，先按当前安排再练一次。',next,changed:false};
+  if(next.minutes<=5)return{title:'保持 5 分钟安排',body:'短时训练每个动作安排一组。时间更多时，可以在计划里调整单次时长。',next,changed:false};
   if(next.volumeAdjustment<1){next.volumeAdjustment++;return{title:'下次每个动作增加 1 组',body:'你完成了建议组数并感觉轻松。建议下一次小幅增加一组；确认后才会应用。',next,changed:true};}
   return{title:'保持当前安排',body:'训练量已到当前方案的较高档，先保持节奏。',next,changed:false};
  }
@@ -109,6 +116,11 @@ function coachMetric(){
  if(session.exerciseKey==='plank')return Math.floor((session.mode==='manual'?session.holdMs+Math.max(0,session.elapsedMs-(session.coach.manualStartMs||0)):session.holdMs)/1000);
  return session.manual+session.valid+(session.exerciseKey==='squat'?session.shallow:0);
 }
+function manualTargetCopy(){
+ if(session.exerciseKey==='plank')return '保持自然呼吸，按舒适时长支撑。';
+ if(session.coach)return `本组建议目标 ${session.coach.move.display}，按自己的状态完成。`;
+ return '按自己的节奏完成，随时可以暂停。';
+}
 function coachProgress(){
  const c=session?.coach,el=$('#coachProgress');if(!c||!el)return;
  const done=Math.max(0,coachMetric()-c.setStartMetric),target=c.move.target;
@@ -136,7 +148,20 @@ function activeMarkup(){
 async function start(mode,file){
  if(session&&['running','loading','paused'].includes(session.status))return;
  cleanup();counter.reset();side=null;lastMessage='';lossStart=0;speechCooldowns.clear();
- session={id:crypto.randomUUID?crypto.randomUUID():String(Date.now()),createdAt:new Date().toISOString(),mode,facing:cameraFacing,demo:!['manual','camera'].includes(mode),exercise:window.getHomeformExercise?.().name||'徒手深蹲',exerciseKey:window.getHomeformExerciseKey?.()||'squat',coach:['manual','camera'].includes(mode)&&coachRun&&coachRun.routine.moves[coachRun.index]?.key===window.getHomeformExerciseKey?.()?{dayDate:coachRun.routine.date,routineTitle:coachRun.routine.title,moveIndex:coachRun.index,totalMoves:coachRun.routine.moves.length,move:coachRun.routine.moves[coachRun.index],setsDone:0,setResults:[],setStartMetric:0,announced:false}:null,elapsedMs:0,holdMs:0,valid:0,shallow:0,fast:0,manual:0,reps:0,events:[],status:'loading',feeling:'',lastTick:0,readyAnnounced:false,nextHoldAnnouncement:15};movementRecognizer=session.exerciseKey==='squat'?null:new HomefitPose.MoveRecognizer(session.exerciseKey);pendingFile=file||null;current='active';history.replaceState(null,'','#active');app.innerHTML=activeMarkup();window.enhanceActiveUI?.(mode);scrollTo(0,0);speech(`准备开始${session.exercise}训练。请调整好姿势，按自己的节奏开始。`,{important:true});if(mode==='camera')await acquireScreenWakeLock();await beginSource();
+ const exerciseKey=window.getHomeformExerciseKey?.()||'squat';
+ const demo=!['manual','camera'].includes(mode);
+ const routine=coachRun?.routine;
+ const move=routine?.moves[coachRun.index];
+ const coach=!demo&&move?.key===exerciseKey?{
+  dayDate:routine.date,routineId:routine.id,routineTitle:routine.title,moveIndex:coachRun.index,
+  totalMoves:routine.moves.length,move,setsDone:0,setResults:[],setStartMetric:0,announced:false
+ }:null;
+ session={id:crypto.randomUUID?crypto.randomUUID():String(Date.now()),createdAt:new Date().toISOString(),mode,facing:cameraFacing,demo,exercise:window.getHomeformExercise?.().name||'徒手深蹲',exerciseKey,coach,elapsedMs:0,holdMs:0,valid:0,shallow:0,fast:0,manual:0,reps:0,events:[],status:'loading',feeling:'',lastTick:0,readyAnnounced:false,nextHoldAnnouncement:15};
+ movementRecognizer=exerciseKey==='squat'?null:new HomefitPose.MoveRecognizer(exerciseKey);
+ pendingFile=file||null;current='active';history.replaceState(null,'','#active');app.innerHTML=activeMarkup();window.enhanceActiveUI?.(mode);scrollTo(0,0);
+ speech(`准备开始${session.exercise}训练。请调整好姿势，按自己的节奏开始。`,{important:true});
+ if(mode==='camera')await acquireScreenWakeLock();
+ await beginSource();
 }
 async function switchToManual(){cleanup();if(session.coach)session.coach.manualStartMs=session.elapsedMs;session.mode='manual';session.mixed=true;movementRecognizer=null;app.innerHTML=activeMarkup();window.enhanceActiveUI?.('manual');await beginSource();}
 async function beginSource(){
@@ -164,7 +189,7 @@ async function beginSource(){
    $('#placeholder').hidden=true;
    if(session.demo){v.pause();feedback('正在准备模型，准备完成后从视频开头播放…');await withTimeout(model.send({image:v}),30000,'模型初始化超时，请检查网络后重试。');if(token!==epoch)return;v.currentTime=0;await v.play();}
    v.onended=async()=>{if(inferencePromise)await inferencePromise.catch(()=>{});if(token===epoch&&session?.status==='running')finish();};
-  }else{$('#shallow').textContent=session.exerciseKey==='plank'?'保持自然呼吸，按舒适时长支撑。':session.coach?`本组建议目标 ${session.coach.move.target} ${session.coach.move.unit}，按自己的状态完成。`:'按自己的节奏完成，随时可以暂停。';$('#placeholder').hidden=false;}
+  }else{$('#shallow').textContent=manualTargetCopy();$('#placeholder').hidden=false;}
   session.status='running';session.lastTick=performance.now();$('#state').textContent='训练中';$('#pause').disabled=false;$('#pause').textContent='暂停';feedback(session.mode==='manual'?(session.exerciseKey==='plank'?'计时已开始，请保持自然呼吸。':'完成一次后点击“完成一次 +1”。'):poseWarmed?`请调整机位，确保${session.exercise}所需关节完整入镜。`:'摄像头已连接，正在准备首次识别。手机上首次加载可能较慢，请保持页面在前台。');counter.rearm();movementRecognizer?.rearm();lastFrame=-1;
   timer=setInterval(updateClock,250);if(session.mode!=='manual')loop(token);
  }catch(e){if(token===epoch)fail(e);}
@@ -258,12 +283,17 @@ document.addEventListener('click',async e=>{
  if(b.id==='manualPlus'&&session?.status==='running'){session.manual++;window.currentExerciseReps=(window.currentExerciseReps||0)+1;$('#reps').textContent=window.currentExerciseReps;const total=session.manual+(session.exerciseKey==='squat'?session.valid+session.shallow:session.valid);feedback(`完成第 ${total} 次${session.exercise}。`, '',true,{important:true});window.homeformManualRep?.();coachProgress();}
  if(b.id==='coachSet')completeCoachSet();
  if(b.id==='coachEasier'&&session?.coach){
-  const c=session.coach;if(c.easier)return;c.easier=true;c.move={...c.move,target:c.move.unit==='秒'?Math.max(10,Math.floor(c.move.target*.75)):Math.max(4,Math.floor(c.move.target*.75)),sets:Math.max(c.setsDone+1,c.move.sets-1),cue:c.move.alternative};c.move.display=c.move.key==='lunge'?`左右各 ${Math.floor(c.move.target/2)} 次`:`${c.move.target} ${c.move.unit}`;
+  const c=session.coach;if(c.easier)return;c.easier=true;
+  const reduced=Math.floor(c.move.target*.75);
+  const target=c.move.key==='lunge'?Math.max(2,Math.floor(reduced/2))*2:Math.max(c.move.unit==='秒'?10:4,reduced);
+  c.move={...c.move,target,sets:Math.max(c.setsDone+1,c.move.sets-1),cue:c.move.alternative};
+  c.move.display=c.move.key==='lunge'?`左右各 ${target/2} 次`:`${target} ${c.move.unit}`;
   if(session.mode!=='manual')await switchToManual();else{const cue=$('#coachCue'),dose=$('#coachDose');if(cue)cue.textContent=c.move.cue;if(dose)dose.textContent=`调整为 ${c.move.sets} 组 × ${c.move.display}。按舒适节奏完成。`;b.textContent='已降低难度';b.disabled=true;}
+  if($('#shallow'))$('#shallow').textContent=manualTargetCopy();
   coachProgress();feedback(`已降低难度：${c.move.cue} 本组目标 ${c.move.display}。`,'',true,{important:true});
  }
   if(b.id==='pause'){if(session.status==='running')pause();else await resume();}
-  if(b.id==='rest'){if(session?.status==='running')pause(false);if(session?.status==='paused'){window.homeformShowRest?.();speech('开始组间休息。请放松呼吸，准备好后再继续。',{important:true});}}
+  if(b.id==='rest'){if(session?.status==='running')pause(false);if(session?.status==='paused'){window.homeformShowRest?.(session.coach?.move.rest);speech('开始组间休息。请放松呼吸，准备好后再继续。',{important:true});}}
  if(b.id==='end')askEnd();
  if(b.id==='keep'){$('#confirm').close();await resume();}
  if(b.id==='finish'){$('#confirm').close();finish();}

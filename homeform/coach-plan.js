@@ -11,29 +11,43 @@
       if (record.demo) continue;
       const coach = record.coach;
       if (!coach) { standalone++; continue; }
-      if (!coach.dayDate || !Number.isInteger(coach.moveIndex) || !Number.isInteger(coach.totalMoves)) continue;
-      const group = routines.get(coach.dayDate) || { total: coach.totalMoves, moves: new Set() };
-      group.total = Math.max(group.total, coach.totalMoves);
+      if (!coach.dayDate || !Number.isInteger(coach.totalMoves) || coach.totalMoves < 1) continue;
+      if (!Number.isInteger(coach.moveIndex) || coach.moveIndex < 0 || coach.moveIndex >= coach.totalMoves) continue;
+      const key = `${coach.dayDate}:${coach.routineId || coach.totalMoves}`;
+      const group = routines.get(key) || { date: coach.dayDate, id: coach.routineId, total: coach.totalMoves, moves: new Set() };
       if (coach.setsDone >= coach.move?.sets) group.moves.add(coach.moveIndex);
-      routines.set(coach.dayDate, group);
+      routines.set(key, group);
     }
-    return standalone + [...routines.values()].filter(group => group.moves.size >= group.total).length;
+    const completedDays = new Set();
+    for (const group of routines.values()) {
+      if (group.moves.size === group.total) completedDays.add(group.date);
+      if (!group.id || completedDays.has(group.date)) continue;
+      const routine = { date:group.date, id:group.id, moves:group.id.split('-').map(key=>({key})) };
+      if (routine.moves.every((_, index)=>moveCompleted(records,routine,index))) completedDays.add(group.date);
+    }
+    return standalone + completedDays.size;
   };
+  const moveCompleted = (records, routine, index) => records.some(record => {
+    const coach = record.coach;
+    return !record.demo && coach?.dayDate === routine.date && coach.moveIndex === index &&
+      (coach.routineId ? coach.routineId === routine.id : coach.totalMoves === routine.moves.length) &&
+      record.exerciseKey === routine.moves[index].key && coach.setsDone >= coach.move?.sets;
+  });
   const daysFor = (plan,profile) => {
-    const weekly=clamp(Number(plan.weekly)||3,2,5);
-    const chosen=Array.isArray(profile.days)?profile.days.map(Number).filter(x=>Number.isInteger(x)&&x>=1&&x<=7):[];
-    return chosen.length===weekly?[...new Set(chosen)].sort((a,b)=>a-b):defaults[weekly];
+    const weekly=clamp(Math.round(Number(plan.weekly)||3),2,5);
+    const chosen=Array.isArray(profile.days)?[...new Set(profile.days.map(Number).filter(x=>Number.isInteger(x)&&x>=1&&x<=7))]:[];
+    return chosen.length===weekly?chosen.sort((a,b)=>a-b):defaults[weekly];
   };
   const build = (date,plan={},profile={}) => {
     const day=weekday(date),days=daysFor(plan,profile),training=days.includes(day),slot=Math.max(0,days.indexOf(day));
-    const minutes=clamp(Number(plan.minutes)||10,5,20);
+    const minutes=training?clamp(Number(plan.minutes)||10,5,20):5;
     const goal=plan.goal||profile.goal||'建立运动习惯';
     const experience=profile.experience||'刚开始';
     const low=experience==='刚开始'||(profile.needs||[]).includes('希望低强度开始');
     const adjustment=clamp(Number(plan.volumeAdjustment)||0,-1,1);
     const gentle=/放松/.test(goal);
     const baseSets=minutes<=5||gentle?1:minutes>=20&&!low?3:2;
-    const sets=clamp(baseSets+adjustment,1,4);
+    const sets=minutes<=5?1:clamp(baseSets+adjustment,1,4);
     const baseReps=gentle?6:low?6:experience==='有规律训练'?10:8;
     const rest=low?60:45;
     const variants=/放松/.test(goal)?[['squat','plank','lunge','pushup'],['plank','squat','pushup','lunge']]:/体能/.test(goal)?[['squat','lunge','plank','pushup'],['lunge','squat','pushup','plank']]:/力量/.test(goal)?[['squat','pushup','lunge','plank'],['pushup','lunge','squat','plank']]:[['squat','pushup','plank','lunge'],['lunge','pushup','plank','squat']];
@@ -43,7 +57,7 @@
     const alternatives={squat:'扶稳椅背，做幅度更小的半蹲。',pushup:'改用墙面俯卧撑，双手扶墙缓慢屈伸。',lunge:'扶稳椅背，缩小步幅；保持平衡优先。',plank:'膝盖落地，缩短支撑时间。'};
     const moves=order.map((key,index)=>({key,name:names[key],order:index+1,sets,target:key==='plank'?(low?15:experience==='有规律训练'?30:20):key==='lunge'?Math.max(4,baseReps-2)*2:baseReps,unit:key==='plank'?'秒':'次',rest,cue:cues[key],alternative:alternatives[key],display:key==='lunge'?`左右各 ${Math.max(4,baseReps-2)} 次`:key==='plank'?`${low?15:experience==='有规律训练'?30:20} 秒`:`${baseReps} 次`}));
     const reason=`根据“${goal}”、${experience}、每次 ${minutes} 分钟及每周 ${days.length} 次的偏好安排。`;
-    return {date:localDate(date),day,training,minutes,goal,experience,reason,moves,rest,slot,title:gentle?'轻量舒展':slot%2?'均衡与稳定':'基础力量与核心',warmup:'原地轻步或肩髋活动 1 分钟，逐渐进入状态。',cooldown:'慢走并自然呼吸 1 分钟；不适时及时停止。'};
+    return {id:order.join('-'),date:localDate(date),day,training,minutes,goal,experience,reason,moves,rest,slot,title:gentle?'轻量舒展':slot%2?'均衡与稳定':'基础力量与核心',warmup:'原地轻步或肩髋活动 1 分钟，逐渐进入状态。',cooldown:'慢走并自然呼吸 1 分钟；不适时及时停止。'};
   };
-  window.HomeformCoach={build,daysFor,localDate,weekday,completedSessions};
+  window.HomeformCoach={build,daysFor,localDate,weekday,completedSessions,moveCompleted};
 })();

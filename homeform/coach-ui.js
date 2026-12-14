@@ -9,6 +9,12 @@
   const adjusted=(plan,mode)=>mode==='short'?{...plan,minutes:5}:mode==='easy'?{...plan,minutes:Math.min(Number(plan.minutes)||10,10),volumeAdjustment:-1}:plan;
   const dayPlan=(date,plan)=>HomeformCoach.build(date,adjusted(plan,HomeformCoach.localDate(date)===HomeformCoach.localDate(new Date())?modeForToday():'normal'),getProfile());
   const description=move=>`${move.sets} 组 × ${move.display} · 组间休息 ${move.rest} 秒`;
+  const finishedCount=(records,routine)=>routine.moves.filter((_,index)=>HomeformCoach.moveCompleted(records,routine,index)).length;
+  const startButton=(source,routine,finished)=>{
+    if(finished===routine.moves.length)return '<button class="primary" data-nav="history">查看训练记录</button>';
+    const text=finished?'继续跟练':!routine.training?'开始轻量练习':source==='today'?'开始今日训练':'开始这套训练';
+    return `<button class="primary" data-coach-start="${source}">${text}</button>`;
+  };
   const moveCard=move=>`<article class="coach-move"><span class="step-num">${String(move.order).padStart(2,'0')}</span><div><b>${esc(move.name)}</b><strong>${esc(description(move))}</strong><small>${esc(move.cue)}</small><small>做起来太难：${esc(move.alternative)}</small></div></article>`;
   window.renderExpanded=args=>{
     const done=baseRender(args);
@@ -17,9 +23,14 @@
     if(args.current==='home'){
       const day=dayPlan(new Date(),args.plan);
       const mode=modeForToday();
-      const finished=day.moves.filter(move=>args.records.some(item=>!item.demo&&item.coach?.dayDate===day.date&&item.exerciseKey===move.key&&item.coach.setsDone>=item.coach.move.sets));
-      const card=`<section class="card today-coach"><div class="row"><div><span class="eyebrow">今日教练建议</span><h2>${day.training?esc(day.title):'今天是恢复日'}</h2></div><span class="badge">${day.training?`${day.minutes} 分钟 · ${day.moves.length} 个动作`:'本周训练间隔'}</span></div><p>${day.training?esc(day.reason):'按当前每周安排，今天先恢复。也可以自主选择短时练习。'}</p>${day.training?`<div class="coach-mini-list">${day.moves.map(m=>`<span>${esc(m.name)} <b>${m.sets}组</b></span>`).join('')}</div><p class="muted">今日已完成 ${finished.length} / ${day.moves.length} 个动作</p>`:''}<div class="coach-options"><button data-coach-mode="normal" aria-pressed="${mode==='normal'}">正常安排</button><button data-coach-mode="short" aria-pressed="${mode==='short'}">只有 5 分钟</button><button data-coach-mode="easy" aria-pressed="${mode==='easy'}">今天有点累</button></div><div class="actions"><button class="primary" data-coach-start="today">${day.training?finished.length?'继续今日训练':'开始今日训练':'仍想练一段'}</button><button data-nav="plan">查看完整安排</button></div></section>`;
-      app.querySelector('.personal-plan-callout')?.insertAdjacentHTML('afterend',card);
+      const finished=finishedCount(args.records,day);
+      const card=`<section class="card today-coach"><div class="row"><div><span class="eyebrow">今日教练建议</span><h2>${day.training?esc(day.title):'今天是恢复日'}</h2></div><span class="badge">${day.minutes} 分钟 · ${day.moves.length} 个动作</span></div>
+        <p>${day.training?esc(day.reason):'今天以恢复为主。想活动时，可以跟练一段轻量练习。'}</p>
+        <div class="coach-mini-list">${day.moves.map(m=>`<span>${esc(m.name)} <b>${m.sets}组</b></span>`).join('')}</div>
+        <p class="muted">今日已完成 ${finished} / ${day.moves.length} 个动作</p>
+        ${day.training?`<div class="coach-options"><button data-coach-mode="normal" aria-pressed="${mode==='normal'}">正常安排</button><button data-coach-mode="short" aria-pressed="${mode==='short'}">只有 5 分钟</button><button data-coach-mode="easy" aria-pressed="${mode==='easy'}">今天有点累</button></div>`:''}
+        <div class="actions">${startButton('today',day,finished)}<button data-nav="plan">查看完整安排</button></div></section>`;
+      app.querySelector('.welcome')?.insertAdjacentHTML('afterend',card);
     }
     if(args.current==='prepare'){
       const run=window.homeformCoachContext?.(),move=run?.routine.moves[run.index];
@@ -32,10 +43,10 @@
     if(args.current==='plan'){
       const chosen=Number(localStorage.getItem('homeform.selectedDay'))||HomeformCoach.weekday(new Date());
       const date=weekDate(chosen),day=dayPlan(date,args.plan),days=HomeformCoach.daysFor(args.plan,getProfile());
-      const finished=day.moves.filter(move=>args.records.some(item=>!item.demo&&item.coach?.dayDate===day.date&&item.exerciseKey===move.key&&item.coach.setsDone>=item.coach.move.sets));
+      const finished=finishedCount(args.records,day);
       const labels=['一','二','三','四','五','六','日'];
       const strip=labels.map((label,index)=>{const d=weekDate(index+1);return `<button class="week-day ${chosen===index+1?'selected':''}" data-day="${index+1}"><small>周${label}</small><b>${d.getDate()}</b><i>${days.includes(index+1)?'训练':'恢复'}</i></button>`;}).join('');
-      app.innerHTML=`<div class="page-head"><span class="eyebrow">YOUR COACH</span><h1>我的训练计划</h1><p class="muted">按你的偏好自动安排；点开当天就能看到完整训练内容。</p></div><section class="card calendar-card"><div class="row"><h2>本周安排</h2><button data-nav="setup">调整目标</button></div><div class="week-strip">${strip}</div><div class="day-summary"><div><span class="eyebrow">周${labels[chosen-1]} · ${day.training?'训练日':'恢复日'}</span><h3>${day.training?esc(day.title):'留出恢复时间'}</h3><p>${day.training?esc(day.reason):'今天以恢复为主。你仍可以主动选择一段轻量练习。'}</p></div><span class="badge">${day.minutes} 分钟</span></div></section><section class="card coach-routine"><span class="eyebrow">按顺序跟练</span><h2>${day.training?'当天训练内容':'可选轻量练习'}</h2><p class="muted">已完成 ${finished.length} / ${day.moves.length} 个动作</p><p class="muted">热身：${esc(day.warmup)}</p><div class="coach-moves">${day.moves.map(moveCard).join('')}</div><p class="muted">收尾：${esc(day.cooldown)}</p><p class="notice">训练目标可随时调整；身体疼痛或明显不适时应停止。</p><button class="primary wide" data-coach-start="selected">${day.training?finished.length?'继续这套训练':'开始这套训练':'自主开始轻量练习'}</button></section>`;
+      app.innerHTML=`<div class="page-head"><h1>我的训练计划</h1><p class="muted">点开日期，查看当天的训练安排。</p></div><section class="card calendar-card"><div class="row"><h2>本周安排</h2><button data-nav="setup">调整目标</button></div><div class="week-strip">${strip}</div><div class="day-summary"><div><span class="eyebrow">周${labels[chosen-1]} · ${day.training?'训练日':'恢复日'}</span><h3>${day.training?esc(day.title):'留出恢复时间'}</h3><p>${day.training?esc(day.reason):'如果想活动，可以跟练以下轻量安排。'}</p></div><span class="badge">${day.minutes} 分钟</span></div></section><section class="card coach-routine"><h2>${day.training?'当天训练内容':'可选轻量练习'}</h2><p class="muted">已完成 ${finished} / ${day.moves.length} 个动作</p><p class="muted">热身：${esc(day.warmup)}</p><div class="coach-moves">${day.moves.map(moveCard).join('')}</div><p class="muted">收尾：${esc(day.cooldown)}</p><p class="notice">训练目标可随时调整；身体疼痛或明显不适时应停止。</p>${startButton('selected',day,finished)}</section>`;
     }
     return done;
   };
