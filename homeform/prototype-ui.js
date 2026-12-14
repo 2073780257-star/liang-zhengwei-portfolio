@@ -18,6 +18,7 @@
   const savedPlan = () => { try { return JSON.parse(localStorage.getItem('homeform.plan.v2')) || {goal:'开始活动',minutes:10,weekly:3}; } catch { return {goal:'开始活动',minutes:10,weekly:3}; } };
   const records = () => { try { const r=JSON.parse(localStorage.getItem('homeform.records.v2'))||[]; return Array.isArray(r)?r.filter(x=>!x.demo):[]; } catch { return []; } };
   const weekLabel = ['一','二','三','四','五','六','日'];
+  const weekStart = (value = new Date()) => { const d=new Date(value); d.setHours(0,0,0,0); d.setDate(d.getDate()-((d.getDay()+6)%7)); return d; };
   const readLocal = (key, fallback) => { try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; } };
   let onboardingStep = 0;
   let onboardingDraft = {...{goal:'建立运动习惯',experience:'刚开始',minutes:10,weekly:3,equipment:'无需器械',needs:['不想去健身房','偏好独自训练'],days:[1,3,5]},...readLocal('homeform.profile.v1',{})};
@@ -36,9 +37,14 @@
   const render = ({current, plan, records: allRecords, own, totalMinutes, nav, heading, figure, escapeHTML}) => {
     const r = records();
     const profileIsSaved = !!localStorage.getItem('homeform.profile.v1');
-    const dayButtons = weekLabel.map((d,i)=>`<button class="week-day ${selectedDay===i+1?'selected':''}" data-day="${i+1}"><small>周${d}</small><b>${i+9}</b><i>${[1,3,5].includes(i+1)?'训练':'休息'}</i></button>`).join('');
+    const weekDates=weekLabel.map((_,i)=>{const d=weekStart();d.setDate(d.getDate()+i);return d;});
+    const defaultDays={2:[2,5],3:[1,3,5],4:[1,3,5,7],5:[1,2,4,6,7]};
+    const configuredDays=Array.isArray(onboardingDraft.days)?onboardingDraft.days.filter(d=>Number.isInteger(d)&&d>=1&&d<=7):[];
+    const targetDays=Number(plan.weekly)||3;
+    const trainingDays=configuredDays.length===targetDays?configuredDays:defaultDays[targetDays]||defaultDays[3];
+    const dayButtons = weekLabel.map((d,i)=>`<button class="week-day ${selectedDay===i+1?'selected':''}" data-day="${i+1}"><small>周${d}</small><b>${weekDates[i].getDate()}</b><i>${trainingDays.includes(i+1)?'训练':'休息'}</i></button>`).join('');
     const recent = r.slice().reverse().slice(0,3);
-    const daily = selectedDay===1 || selectedDay===3 || selectedDay===5;
+    const daily = trainingDays.includes(selectedDay);
     if (current === 'welcome') {
       markTab(null);
       document.querySelector('#app').innerHTML = `<section class="welcome welcome-start"><div>${badge('HOMEFORM · 居家训练')}<h1>按自己的节奏，开始动起来。</h1><p>为不想去健身房、时间零碎、偏好独处或刚开始运动的人，提供轻量且可调整的居家训练路径。</p><div class="welcome-actions"><button class="primary" data-nav="onboarding">设置我的训练偏好</button><button data-nav="home">直接以访客体验</button></div><small class="muted">无需注册；计划与记录保存在当前设备。摄像头只在你主动开启时申请权限。</small></div><div class="home-illustration"><div class="sun"></div><div class="person">${figure}</div><span>空间小、时间少，也能开始</span></div></section><section class="card start-choices"><h2>从适合自己的方式开始</h2><div class="start-choice-grid"><article><b>短时开始</b><p>选择 5–20 分钟，按今天的空闲时间安排。</p></article><article><b>不去健身房</b><p>无需社交、无需器械，也能独立完成练习。</p></article><article><b>识别可选</b><p>可用摄像头辅助或手动跟练；不开摄像头也能完成。</p></article></div></section>`;
@@ -62,7 +68,9 @@
       return true;
     }
     if (current === 'home') {
-      const count = r.length, mins = Math.floor(r.reduce((n,x)=>n+(x.elapsedMs||0),0)/60000);
+      const startOfThisWeek=weekStart(),startOfNextWeek=new Date(startOfThisWeek);startOfNextWeek.setDate(startOfNextWeek.getDate()+7);
+      const thisWeekRecords=r.filter(x=>{const d=new Date(x.createdAt);return d>=startOfThisWeek&&d<startOfNextWeek;});
+      const count=thisWeekRecords.length,mins=Math.floor(thisWeekRecords.reduce((n,x)=>n+(x.elapsedMs||0),0)/60000);
       markTab('home');
       document.querySelector('#app').innerHTML = `<section class="welcome"><div>${badge('今天也可以从一点点开始')}<h1>今天，动一动就好。</h1><p>不用器械，也不用和别人比较。按自己的节奏完成一小段居家训练。</p><div class="welcome-actions">${link('plan','查看本周计划',true)}${link('train','选一个动作')}</div></div><div class="home-illustration"><div class="sun"></div><div class="person">${figure}</div><span>轻一点，也算开始</span></div></section>
          <section class="card personal-plan-callout"><div><span class="eyebrow">YOUR PACE</span><h2>${profileIsSaved?`按你的节奏 · ${esc(onboardingDraft.goal)}`:'第一次使用？先设置适合你的训练'}</h2><p class="muted">${profileIsSaved?`${esc(onboardingDraft.experience)} · 每次 ${Number(onboardingDraft.minutes)||10} 分钟 · ${onboardingDraft.needs.slice(0,2).map(esc).join(' / ')}`:'告诉我你的时间、运动经验和居家条件，生成可调整的起步安排。'}</p></div>${link(profileIsSaved?'onboarding':'welcome',profileIsSaved?'调整偏好':'开始设置',true)}</section>
@@ -159,6 +167,7 @@
   window.homeformExercises=exercises;
   window.getHomeformExercise=()=>exercises[selected]||exercises.squat;
   window.getHomeformExerciseKey=()=>selected;
+  window.homeformSyncPlanProfile=p=>{if(p&&typeof p==='object')onboardingDraft={...onboardingDraft,...p};};
   window.homeformShowRest=()=>{
     const app=document.querySelector('#app');if(!app)return;
     clearInterval(restTimer);restRemaining=30;
