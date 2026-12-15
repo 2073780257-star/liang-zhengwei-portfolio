@@ -456,7 +456,6 @@ button:active,.button:active{transform:scale(.985)}
 .today-coach-dose b{font-size:21px;line-height:1;font-weight:900}
 .today-coach-dose small{font-size:10px;color:#3f4e2e;font-weight:700}
 .today-coach-dose>i{width:1px;height:24px;background:#56653a55}
-.today-coach-athlete{position:absolute;z-index:1;right:-10px;bottom:0;width:54%;height:194px;object-fit:contain;object-position:center bottom;pointer-events:none}
 .today-coach .coach-options{display:flex;gap:7px;margin:0;padding:0 14px 12px}
 .today-coach .coach-options button{display:flex;flex:1;align-items:center;justify-content:center;gap:6px;min-width:0;min-height:36px;padding:7px 6px;border:1px solid #718b2b35;border-radius:13px;background:#f8fbdedb;color:#38472b;font-size:10px;font-weight:750;white-space:nowrap}
 .today-coach .coach-options button[aria-pressed=true]{background:#1e251d;border-color:#1e251d;color:#fff}
@@ -596,7 +595,6 @@ button:active,.button:active{transform:scale(.985)}
  .welcome h1{font-size:27px}
  .today-coach-visual{min-height:180px;padding:17px 14px 8px}
  .today-coach-visual h2{font-size:20px}
- .today-coach-athlete{height:179px;right:-13px;width:55%}
  .today-coach .coach-options{padding-inline:10px;gap:5px}
  .today-coach .coach-options button{font-size:9px}
  .today-coach-actions{padding-inline:10px;grid-template-columns:1fr 48px}
@@ -609,7 +607,6 @@ button:active,.button:active{transform:scale(.985)}
  .today-coach-visual{min-height:170px}
  .today-coach-kicker{font-size:8px}
  .today-coach-visual h2{max-width:175px;font-size:18px}
- .today-coach-athlete{height:164px;width:53%}
  .today-coach .coach-options button{padding-inline:4px;font-size:8px}
  .home-routine-row{gap:8px;padding-inline:8px}
  .home-routine-thumb{width:44px;height:47px;flex-basis:44px}
