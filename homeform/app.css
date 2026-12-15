@@ -76,7 +76,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
 .welcome-actions .primary{background:#1e251d;border-color:#1e251d;color:#fff}
 .home-illustration{height:174px;background:linear-gradient(150deg,#eff8d7,#e4f1c6);border:1px solid #d0e69a;border-radius:22px}
 .home-illustration .sun{width:76px;height:76px;background:#f7ffd9;top:15px;right:14px;box-shadow:0 0 0 10px #ffffff40}
-.home-illustration .person{position:absolute;right:-4px;bottom:-8px;width:150px;height:174px;transform:none;background:url("assets/coach.png") no-repeat center bottom/contain}
+.home-illustration .person{position:absolute;right:-4px;bottom:-8px;width:150px;height:174px;transform:none;background:url("assets/coach-male.png") no-repeat center bottom/contain}
 .home-illustration .person svg{display:none}
 .home-illustration span{color:#53623d;font-weight:700}
 .status-card{border-radius:20px}
