@@ -40,3 +40,141 @@ button:hover,.button:hover{border-color:#858c96}.primary{background:#282d36;colo
 .recommendation-card{margin:16px 0;padding:16px 18px;border:1px solid #a7b2ff;border-radius:16px;background:linear-gradient(135deg,#f1f2ff,#fff);color:#303640}.recommendation-card b,.recommendation-card small{display:block}.recommendation-card p{margin:8px 0;color:#626a75}.recommendation-card small{font-size:11px;color:#7a818b;margin-top:7px}.recommendation-card[hidden]{display:none}
 .today-coach,.coach-routine,.coach-prep,.coach-active{margin:16px 0}.today-coach h2,.coach-routine h2,.coach-prep h2,.coach-active h2{margin:5px 0;font-size:18px}.today-coach p,.coach-routine p,.coach-prep p,.coach-active p{font-size:12px;line-height:1.55}.today-coach .badge{white-space:nowrap}.coach-mini-list{display:flex;flex-wrap:wrap;gap:7px;margin:14px 0}.coach-mini-list span{padding:8px 10px;border-radius:10px;background:#f1f3f5;font-size:11px;color:#454c56}.coach-mini-list b{margin-left:4px}.coach-options{display:flex;flex-wrap:wrap;gap:7px;margin:14px 0}.coach-options button{min-height:35px;padding:7px 10px;font-size:11px}.coach-options button[aria-pressed="true"]{background:#303640;color:#fff}.coach-moves{display:grid;gap:8px;margin:14px 0}.coach-move{display:flex;align-items:flex-start;gap:12px;padding:12px;border:1px solid #e7e9ed;border-radius:13px;background:#fafbfc}.coach-move>div{display:grid;gap:4px}.coach-move b{font-size:13px}.coach-move strong,.coach-prep strong,.coach-active strong{font-size:12px;color:#303640}.coach-move small,.coach-prep small,.coach-active small{font-size:10px;color:#737b86;line-height:1.5}.coach-active{border-color:#bdc9d5;background:#f7fafc}.coach-active strong{display:block;margin:10px 0;padding:9px 11px;border-radius:9px;background:#e9eef3}.coach-result{display:grid;gap:5px;margin:0 0 16px;padding:13px 15px;border-radius:12px;background:#eef2f6;color:#313944}.coach-result b{font-size:13px}.coach-result small{font-size:11px;color:#687380}.training-controls #coachSet{grid-column:1/-1}
 @media(max-width:600px){.today-coach .row{align-items:flex-start}.today-coach .badge{font-size:9px}.coach-options button{flex:1}.coach-move{padding:10px}.coach-move strong{font-size:11px}}
+
+/* HOMEFORM · Figma high-fidelity bright-lime system */
+:root{
+ color-scheme:light;
+ --bg:#F6F7F3;--panel:#FFFFFF;--line:#E2E8D9;--muted:#596451;--text:#171C17;
+ --mint:#D2F53B;--blue:#253026;--orange:#9B5A33;
+}
+html{background:var(--bg)}
+body{background:radial-gradient(ellipse at 90% 0,#e9f3c9 0,transparent 34%),var(--bg);color:var(--text);line-height:1.55}
+.top{max-width:520px;padding:16px 18px}
+.brand{letter-spacing:.02em;font-weight:800;color:#1c241b}
+.brand b{background:var(--mint);color:#1c241b;border-radius:13px}
+.brand small{color:#65705d}
+.pill{border-color:#dce5d0;background:#fff;color:#596451}
+#app{max-width:520px;padding:12px 18px 132px}
+h1,h2,h3{color:#171c17}
+.eyebrow{color:#61723e;font-weight:750;letter-spacing:.1em}
+.card{background:#fff;border:1px solid var(--line);border-radius:22px;box-shadow:0 8px 28px #26331a0a;color:var(--text)}
+button,.button{border-color:var(--line);background:#fff;color:#1d251c;border-radius:15px;box-shadow:0 2px 8px #26331a08}
+button:hover,.button:hover{border-color:#9db84a}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline-color:#a5cf20}
+.primary{background:#1E251D;color:#fff;border-color:#1E251D;font-weight:750;box-shadow:0 5px 14px #1e251d1c}
+.primary:hover{background:#303b2c;color:#fff;border-color:#303b2c}
+.bottom{width:min(500px,calc(100% - 24px));bottom:9px;background:#ffffffef;border:1px solid #e2e8d9;border-radius:22px;box-shadow:0 12px 35px #17200d18;padding:7px}
+.bottom button{color:#70796c;box-shadow:none}
+.bottom button[aria-current=page]{color:#1e251d;background:#d2f53b;font-weight:800}
+.page-head{margin:12px 0 20px}
+.page-head p,.muted{color:#626d5c}
+.welcome{grid-template-columns:1.2fr .8fr;gap:8px;padding:22px;background:linear-gradient(130deg,#ddf789 0%,#d2f53b 58%,#c7ec36 100%);border:1px solid #c4e342;border-radius:26px;min-height:218px;box-shadow:0 12px 26px #92b32425}
+.welcome h1{color:#1e251d;font-size:28px}
+.welcome p{color:#35412d}
+.welcome .eyebrow{color:#3d5121}
+.welcome-actions button{border-color:#b6d44c}
+.welcome-actions .primary{background:#1e251d;border-color:#1e251d;color:#fff}
+.home-illustration{height:174px;background:linear-gradient(150deg,#eff8d7,#e4f1c6);border:1px solid #d0e69a;border-radius:22px}
+.home-illustration .sun{width:76px;height:76px;background:#f7ffd9;top:15px;right:14px;box-shadow:0 0 0 10px #ffffff40}
+.home-illustration .person{position:absolute;right:-4px;bottom:-8px;width:150px;height:174px;transform:none;background:url("assets/coach.png") no-repeat center bottom/contain}
+.home-illustration .person svg{display:none}
+.home-illustration span{color:#53623d;font-weight:700}
+.status-card{border-radius:20px}
+.ring{background:conic-gradient(#a7ca22 var(--progress),#ecf1e4 0)}
+.ring:before{background:#fff}
+.stats-inline b,.large-stats b{color:#1f291c}
+.stat-row{gap:9px}
+.stat{background:#f4f7ee;border:1px solid #e6ecd9;border-radius:15px}
+.stat span{color:#68725f}
+.progress{background:#e9eedf;height:8px}
+.progress span{background:#1e251d;border-radius:99px}
+.section-title{margin:24px 2px 12px}
+.section-title h2{letter-spacing:-.02em}
+.quick-grid{gap:10px}
+.exercise-card{border:1px solid #e2e8d9;border-radius:18px;box-shadow:0 4px 12px #23310d09}
+.exercise-art{width:96px;background:#1e251d;color:#d2f53b}
+.exercise-art img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;padding:6px}
+.exercise-art i{display:none}
+.exercise-art b{z-index:1;color:#e4f6b4;background:#1e251dcc;border-radius:99px;padding:3px 7px}
+.art-pushup,.art-lunge,.art-plank,.art-squat{background:#1e251d}
+.exercise-meta strong{color:#20271e}
+.exercise-meta small{color:#66715e}
+.exercise-meta em{color:#7a846e}
+.arrow{color:#4f5f3e}
+.plan-preview-head,.plan-preview{color:#1e251d}
+.plan-icon,.prepare-icon,.mode-icon{background:#eff5e2;color:#53642f}
+.week-day{background:#f3f6ed;border:1px solid #e9eedf}
+.week-day.selected{background:#d2f53b;color:#1e251d;border-color:#c4e342}
+.week-day.selected small,.week-day.selected i{color:#4b5d29}
+.day-summary{border-color:#e5ebdc}
+.session-row,.history-row,.menu-row{background:#fff;color:#222920;border-color:#e7ecdf}
+.step-num{background:#eef4df;color:#51643a}
+.session-copy small,.session-arrow{color:#718067}
+.preference-form label{color:#4a5641}
+.preference-form select,input,select,textarea{background:#fbfcf8;border-color:#e0e8d5;color:#20271e}
+input[type=checkbox]{accent-color:#9cbf23}
+.segmented span{border-color:#e2e8d9;background:#fff}
+.segmented input:checked+span{background:#d2f53b;color:#1e251d;border-color:#b4d436}
+.filter-chip{background:#fff;border-color:#e2e8d9}
+.filter-chip.on{background:#1e251d;color:#fff;border-color:#1e251d}
+.search-box input{background:#fff;border-color:#e2e8d9;color:#1e251d}
+.movement-hero{background:#f0f5e7;border:1px solid #e1e9d5;border-radius:22px}
+.movement-art{height:164px;background:#1e251d;overflow:hidden;border:1px solid #394435}
+.movement-art img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;padding:7px}
+.movement-art i{display:none}
+.movement-art b{z-index:1;color:#e4f6b4;background:#1e251dcc;border-radius:99px;padding:3px 8px}
+.movement-hero h1{color:#1d251b}
+.movement-hero p{color:#5b6651}
+.instruction-row{border-color:#e7ecdf}
+.instruction-row span{color:#69765a}
+.sticky-cta{border:1px solid #e3ead8;border-radius:18px;background:#fffffff2;box-shadow:0 8px 22px #17200d14}
+.sticky-cta small{color:#68735f}
+.prepare-icon{border:1px solid #e2ebd3}
+.mode-option{background:#fff;border-color:#e2e9d8;border-radius:15px}
+.mode-icon{background:#eff5e2;color:#53642f}
+.privacy-note,.tip-grid p{background:#f3f7eb;color:#59664d}
+.profile-card{background:#eff5e2}
+.avatar{background:#d2f53b;color:#1e251d}
+.notice{background:#f1f6e6;color:#49563c;border-left-color:#9bc326}
+.feedback{border-color:#b8d848;background:#f2f8df;color:#334322}
+.feedback.warning{border-color:#e4bb69;background:#fff7e5;color:#75521d}
+.feedback.error{border-color:#cf8291;background:#fff0f2;color:#7e3343}
+.badge{background:#eef6d8;color:#4f6920}
+.choice button[aria-pressed=true],.coach-options button[aria-pressed=true]{background:#1e251d;color:#fff;border-color:#1e251d}
+.coach-mini-list span{background:#f0f5e6;color:#49563d}
+.coach-move{background:#fbfcf8;border-color:#e4eadb}
+.coach-move strong,.coach-prep strong,.coach-active strong{color:#35452b}
+.coach-move small,.coach-prep small,.coach-active small{color:#68745d}
+.coach-active{border-color:#cfdfaa;background:#f5f9e9}
+.coach-active strong{background:#eaf3d6;color:#374a25}
+.coach-result{background:#f0f6e4;color:#35452b}
+.coach-result small{color:#617052}
+.recommendation-card{border-color:#dcebb2;background:linear-gradient(135deg,#f5f9e9,#fff);color:#34432a}
+.recommendation-card p{color:#56634c}
+.recommendation-card small{color:#67745e}
+.video-stage{background:#111711;border:1px solid #283328;border-radius:20px;box-shadow:0 6px 20px #11171120}
+.placeholder{color:#d2f53b}
+.placeholder span{color:#e6efdc}
+.active-pose-guide{width:min(82%,390px);height:min(70%,370px);object-fit:contain;justify-self:center;align-self:center}
+.placeholder svg{display:none}
+.big{color:#1e251d}
+#toast{background:#1e251d;color:#fff;border-color:#394435}
+dialog{background:#fff;color:#1e251d;border-color:#e2e8d9;box-shadow:0 20px 60px #1b27132b}
+.table td,.table th{border-color:#e5ebdc}
+.empty{color:#68735f}
+.help-link{color:#597b13}
+.error-line{color:#a54555}
+.rest-modal{border-color:#e2e8d9;background:#fff;color:#1e251d}
+.rest-ring{border-color:#ebf0e3;border-right-color:#a2c52b}
+.training-controls button{border-color:#e0e8d5}
+@media(max-width:600px){
+ .top{padding:13px 16px}
+ #app{padding:10px 14px 124px}
+ .welcome{grid-template-columns:1.15fr .85fr;min-height:198px;padding:18px 16px}
+ .home-illustration{height:150px}
+ .home-illustration .person{width:130px;height:158px}
+ .exercise-art{width:86px}
+ .exercise-grid .exercise-art{width:92px}
+ .movement-hero{grid-template-columns:118px 1fr;gap:14px;padding:14px}
+ .movement-art{height:142px}
+}
