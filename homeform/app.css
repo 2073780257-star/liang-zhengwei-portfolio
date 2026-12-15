@@ -178,3 +178,51 @@ dialog{background:#fff;color:#1e251d;border-color:#e2e8d9;box-shadow:0 20px 60px
  .movement-hero{grid-template-columns:118px 1fr;gap:14px;padding:14px}
  .movement-art{height:142px}
 }
+
+/* HOMEFORM · compact illustrated quick-start cards */
+.quick-grid{align-items:stretch;grid-auto-rows:198px}
+.quick-grid .exercise-card-shell{height:198px;min-width:0}
+.quick-grid .exercise-card-shell .exercise-card{height:100%;min-height:0;padding-right:38px}
+.quick-grid .exercise-art{width:40%;min-width:0}
+.quick-grid .exercise-art img{padding:2px}
+.quick-grid .exercise-art b{z-index:1;max-width:calc(100% - 12px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.quick-grid .exercise-meta{min-width:0;padding:12px 10px;gap:5px;justify-content:center}
+.quick-grid .exercise-meta strong{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;min-height:2.65em;font-size:14px;line-height:1.32}
+.quick-grid .exercise-meta small{display:none}
+.quick-grid .exercise-meta em{display:flex;align-items:center;gap:5px;min-width:0;margin-top:2px;font-size:10px;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.quick-grid .exercise-meta em::before{content:"◷";flex:0 0 auto;color:#667b35;font-size:12px}
+.quick-grid .favorite-toggle{width:30px;min-height:30px;right:7px;top:7px;background:#fff}
+.quick-grid .arrow{right:43px;bottom:8px}
+@media(max-width:600px){
+ .quick-grid{grid-auto-rows:188px}
+ .quick-grid .exercise-card-shell{height:188px}
+ .quick-grid .exercise-card-shell .exercise-card{height:100%;min-height:0}
+ .quick-grid .exercise-art{width:39%}
+ .quick-grid .exercise-meta{padding:10px 8px}
+ .quick-grid .exercise-meta strong{font-size:12px;min-height:2.65em}
+ .quick-grid .exercise-meta em{font-size:9px}
+}
+@media(max-width:420px){
+ .quick-grid{grid-template-columns:1fr;grid-auto-rows:148px}
+ .quick-grid .exercise-card-shell{height:148px}
+ .quick-grid .exercise-art{width:38%;min-width:96px}
+ .quick-grid .exercise-meta{padding:12px 14px}
+ .quick-grid .exercise-meta strong{font-size:15px;min-height:0}
+ .quick-grid .exercise-meta em{font-size:10px}
+}
+
+/* Graphic accents inspired by the fitness UI references */
+.quick-grid .exercise-art{isolation:isolate;overflow:hidden}
+.quick-grid .exercise-art::before{content:"";position:absolute;z-index:0;width:70%;aspect-ratio:1;left:15%;top:22%;border:1px solid var(--art-outline,#d2f53b45);border-radius:50%;background:radial-gradient(circle,var(--art-glow,#d2f53b22),transparent 72%)}
+.quick-grid .exercise-art::after{content:"";position:absolute;z-index:0;left:20%;right:20%;bottom:13%;height:1px;background:linear-gradient(90deg,transparent,var(--art-outline,#d2f53b77),transparent)}
+.quick-grid .exercise-art img{z-index:1}
+.quick-grid .exercise-art b{z-index:2;color:#f3f7e8;background:#182219ce;border:1px solid #ffffff24;border-radius:99px;padding:4px 7px;font-size:8px;letter-spacing:.02em}
+.quick-grid .art-squat{--art-glow:#d2f53b3c;--art-outline:#d2f53b70;background:linear-gradient(145deg,#26331e,#172019)}
+.quick-grid .art-pushup{--art-glow:#b8a4ff38;--art-outline:#b8a4ff70;background:linear-gradient(145deg,#30283c,#1c211d)}
+.quick-grid .art-lunge{--art-glow:#ffc47739;--art-outline:#ffc47770;background:linear-gradient(145deg,#382d1e,#1b211a)}
+.quick-grid .art-plank{--art-glow:#82e5c638;--art-outline:#82e5c670;background:linear-gradient(145deg,#1e3530,#19221b)}
+.quick-grid .exercise-meta em{background:#f2f7e7;border:1px solid #e6efd2;border-radius:999px;padding:5px 8px;color:#495a2d}
+@media(max-width:600px){
+ .quick-grid .exercise-art b{left:7px;top:7px;padding:3px 6px;font-size:7px}
+ .quick-grid .exercise-meta em{padding:4px 6px}
+}
