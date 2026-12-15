@@ -614,4 +614,90 @@ button:active,.button:active{transform:scale(.985)}
  .week-day{min-height:60px}
  .week-day small,.week-day i{font-size:7px}
 }
+
+/* MY SPACE · HOMEFORM progress graphics and compact action tiles. */
+.mine-page{display:grid;gap:12px;max-width:620px;margin:0 auto}
+.mine-page .page-head{margin:4px 2px 0}
+.mine-page .page-head .eyebrow{color:#66734b;letter-spacing:.14em}
+.mine-page .page-head h1{margin:2px 0 3px;font-size:27px;font-weight:950}
+.mine-page .page-head p{margin:0;color:#7b8275;font-size:10px}
+.mine-profile{position:relative;gap:12px;min-height:84px;margin:0;padding:12px 14px;overflow:hidden;border:1px solid #313b2b;background:linear-gradient(110deg,#1e251d,#263225 75%,#354428);box-shadow:0 10px 22px #17200d15}
+.mine-profile:after{position:absolute;right:38px;top:-46px;width:135px;height:135px;border:1px solid #d2f53b25;border-radius:50%;content:""}
+.mine-avatar{position:relative;z-index:1;display:block;width:58px;height:58px;flex:0 0 58px;overflow:hidden;border:2px solid #d2f53b;border-radius:18px;background:#35412c}
+.mine-avatar img{width:100%;height:100%;object-fit:cover;object-position:50% 5%}
+.mine-profile-copy{position:relative;z-index:1;display:grid;gap:2px;min-width:0}
+.mine-profile-copy>b{font-size:14px;line-height:1.2}
+.mine-profile-copy>small:last-child{color:#d5ddcb;font-size:9px}
+.mine-profile-kicker{color:#d2f53b!important;font-size:8px!important;font-weight:850;letter-spacing:.11em}
+.mine-profile .profile-tag{position:relative;z-index:1;margin-left:auto;color:#d2f53b;font-size:10px;font-weight:900;letter-spacing:.13em}
+.mine-progress-card{position:relative;overflow:hidden;padding:17px 17px 13px;border:1px solid #2b3928;border-radius:23px;background:radial-gradient(circle at 100% 0,#b4e22a2b,transparent 37%),linear-gradient(145deg,#20291d,#151b16);color:#f7f8ef;box-shadow:0 12px 25px #17200d20}
+.mine-progress-head,.mine-section-title{display:flex;align-items:center;justify-content:space-between}
+.mine-kicker{color:#d2f53b;font-size:8px;font-weight:900;letter-spacing:.17em}
+.mine-progress-head h2{margin:2px 0 0;font-size:17px;font-weight:900}
+.mine-open-progress{display:grid;place-items:center;width:31px;min-height:31px;padding:0;border:1px solid #ffffff28;border-radius:10px;background:#ffffff10;color:#d2f53b;font-size:15px}
+.mine-progress-main{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:11px 2px 8px}
+.mine-progress-copy>small{color:#c4cdb8;font-size:9px}
+.mine-progress-copy>div{display:flex;align-items:baseline;gap:5px}
+.mine-progress-copy>div>b{font-size:43px;line-height:1;font-weight:950;letter-spacing:-.06em}
+.mine-progress-copy>div>span{color:#d9e0d1;font-size:11px}
+.mine-progress-copy>p{margin:5px 0 0;color:#d2f53b;font-size:9px}
+.mine-ring{position:relative;display:grid;place-items:center;width:76px;height:76px;flex:0 0 76px;border-radius:50%;background:conic-gradient(#d2f53b 0 var(--mine-progress),#ffffff24 var(--mine-progress) 100%);transform:rotate(-90deg)}
+.mine-ring:before{position:absolute;inset:7px;border-radius:50%;background:#1b2219;content:""}
+.mine-ring>span{position:relative;display:flex;align-items:baseline;gap:1px;transform:rotate(90deg)}
+.mine-ring b{font-size:16px;line-height:1}
+.mine-ring small{font-size:8px;color:#cbd7bc}
+.mine-week-bars{display:grid;grid-template-columns:repeat(7,1fr);gap:7px;align-items:end;padding-top:9px;border-top:1px solid #ffffff16}
+.mine-day{display:grid;justify-items:center;gap:5px;min-width:0}
+.mine-day>small{color:#c2cbb8;font-size:8px}
+.mine-day.today>small{color:#d2f53b;font-weight:900}
+.mine-bar{display:flex;align-items:end;width:100%;height:32px;overflow:hidden;border-radius:7px;background:#ffffff10}
+.mine-bar>b{display:block;width:100%;min-height:3px;border-radius:7px;background:linear-gradient(0deg,#94bd27,#d2f53b)}
+.mine-day.today .mine-bar{outline:1px solid #d2f53b88;outline-offset:1px}
+.mine-stat-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.mine-stat-row>div{position:relative;display:flex;flex-wrap:wrap;align-content:center;align-items:baseline;gap:3px;min-width:0;padding:11px 10px;border:1px solid #e7ecdf;border-radius:17px;background:#fff}
+.mine-stat-row>div:before{position:absolute;left:10px;right:10px;top:0;height:3px;border-radius:0 0 4px 4px;background:#d2f53b;content:""}
+.mine-stat-row>div:nth-child(2):before{background:#b8a8ff}
+.mine-stat-row>div:nth-child(3):before{background:#c9d5b5}
+.mine-stat-row small{display:block;flex-basis:100%;overflow:hidden;color:#777f70;font-size:8px;text-overflow:ellipsis;white-space:nowrap}
+.mine-stat-row b{font-size:22px;line-height:1.1;font-weight:950;color:#1e251d}
+.mine-stat-row i{color:#737b6b;font-size:8px;font-style:normal}
+.mine-shortcuts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0}
+.mine-shortcuts button{display:flex;align-items:center;justify-content:space-between;min-height:39px;padding:8px 11px;border:1px solid #e3e9d9;border-radius:14px;background:#f8faef;color:#283321;font-size:10px;font-weight:850}
+.mine-shortcuts button:first-child{background:#e8f6b8;border-color:#e1efaa}
+.mine-shortcuts button span{font-size:14px;color:#65734c}
+.mine-section{display:grid;gap:9px}
+.mine-section-title{padding:0 2px}
+.mine-section-title h2{margin:0;font-size:15px;font-weight:950;color:#20271d}
+.mine-section-title>span{color:#8b9483;font-size:7px;font-weight:850;letter-spacing:.14em}
+.mine-feature-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.mine-tile{position:relative;display:grid;grid-template-columns:34px 1fr;grid-template-rows:1fr;align-items:center;gap:8px;min-height:67px;padding:10px;border:1px solid #e5eadf;border-radius:17px;background:#fff;color:#20271d;text-align:left;box-shadow:0 5px 12px #17200d07}
+.mine-tile:hover,.mine-utility:hover{border-color:#cde77b}
+.mine-tile-icon,.mine-utility-icon{display:grid;place-items:center;width:34px;height:34px;border-radius:12px;background:#eef5d9;color:#53692e}
+.mine-tile-icon svg,.mine-utility-icon svg{width:18px;height:18px}
+.mine-tile:nth-child(2) .mine-tile-icon{background:#eeeaff;color:#7866d4}
+.mine-tile:nth-child(3) .mine-tile-icon{background:#dff6f0;color:#408a76}
+.mine-tile:nth-child(4) .mine-tile-icon{background:#fff0d8;color:#b98236}
+.mine-tile>b{font-size:11px;font-weight:900}
+.mine-tile>i{position:absolute;right:9px;top:7px;color:#929b88;font-size:10px;font-style:normal}
+.mine-utility-section{margin-top:1px}
+.mine-utility-list{display:grid;gap:6px;padding:5px 11px;border:1px solid #e5eadf;border-radius:19px;background:#fff}
+.mine-utility{display:flex;align-items:center;gap:10px;min-height:46px;width:100%;padding:5px 0;border:0;border-bottom:1px solid #eef1e9;border-radius:0;background:transparent;color:#20271d;text-align:left}
+.mine-utility:last-child{border-bottom:0}
+.mine-utility-icon{width:30px;height:30px;flex:0 0 30px;border-radius:10px;background:#f0efff;color:#7666d7}
+.mine-utility:nth-child(2) .mine-utility-icon{background:#edf4e1;color:#60783b}
+.mine-utility>b{flex:1;font-size:10px;font-weight:850}
+.mine-utility>i{color:#909987;font-size:15px;font-style:normal}
+@media(max-width:390px){
+ .mine-page{gap:10px}
+ .mine-profile{min-height:76px;padding:10px 11px}
+ .mine-avatar{width:52px;height:52px;flex-basis:52px}
+ .mine-progress-card{padding:14px 13px 11px}
+ .mine-progress-main{padding-block:9px 7px}
+ .mine-ring{width:67px;height:67px;flex-basis:67px}
+ .mine-week-bars{gap:5px}
+ .mine-stat-row{gap:6px}
+ .mine-stat-row>div{padding:10px 8px}
+ .mine-stat-row b{font-size:20px}
+ .mine-tile{min-height:62px;padding:8px}
+}
 @media(min-width:700px){body{background:#f0f2ec}#app{border-radius:0 0 28px 28px}}
