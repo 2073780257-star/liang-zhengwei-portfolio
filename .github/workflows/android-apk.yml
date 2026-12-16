@@ -56,3 +56,14 @@ jobs:
           path: android-app/app/build/outputs/apk/release/*-unsigned.apk
           if-no-files-found: error
           retention-days: 30
+
+      - name: Prepare Android signing tool for local use
+        run: cp "$ANDROID_HOME/build-tools/36.0.0/lib/apksigner.jar" "$RUNNER_TEMP/apksigner.jar"
+
+      - name: Upload Android signing tool for local use
+        uses: actions/upload-artifact@v6
+        with:
+          name: Android-build-tools-36-apksigner
+          path: ${{ runner.temp }}/apksigner.jar
+          if-no-files-found: error
+          retention-days: 30
