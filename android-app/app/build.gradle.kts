@@ -16,8 +16,8 @@ android {
         applicationId = "com.homeform.app"
         minSdk = 24
         targetSdk = 36
-        versionCode = 901
-        versionName = "0.9.1"
+        versionCode = 902
+        versionName = "0.9.2"
     }
 
     sourceSets.getByName("main").assets.srcDir(file("../../homeform"))

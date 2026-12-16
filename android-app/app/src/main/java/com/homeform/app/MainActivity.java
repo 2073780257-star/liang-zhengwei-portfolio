@@ -48,7 +48,7 @@ public final class MainActivity extends Activity {
         webView.setBackgroundColor(Color.rgb(245, 246, 240));
         WebSettings settings = webView.getSettings();
         settings.setJavaScriptEnabled(true);
-        settings.setUserAgentString(settings.getUserAgentString() + " HOMEFORMAndroid/0.9.1");
+        settings.setUserAgentString(settings.getUserAgentString() + " " + appVersionAgent());
         settings.setDomStorageEnabled(true);
         settings.setMediaPlaybackRequiresUserGesture(false);
         settings.setAllowFileAccess(false);
@@ -130,6 +130,15 @@ public final class MainActivity extends Activity {
             return;
         }
         webView.loadUrl(REMOTE_URL + "?source=android&launch=" + System.currentTimeMillis());
+    }
+
+    private String appVersionAgent() {
+        String version = "0.0.0";
+        try {
+            version = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+        } catch (PackageManager.NameNotFoundException ignored) {}
+        boolean debug = (getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0;
+        return "HOMEFORMAndroid/" + version + " HOMEFORMBuild/" + (debug ? "debug" : "release");
     }
 
     @Override

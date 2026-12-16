@@ -771,3 +771,5 @@ body.is-login .bottom,body.is-login .account-access{display:none}
 .avatar-dialog-actions button{min-height:42px}
 .avatar-dialog-actions button:disabled{opacity:.5}
 .avatar-dialog #avatarMessage:empty{display:none}
+
+.mine-utility #homeformUpdateStatus{display:block;margin-top:3px;color:#697568;font-size:10px;font-weight:500}.update-dialog .avatar-dialog-actions a{display:grid;place-items:center;min-height:42px;border-radius:14px;text-decoration:none}.update-dialog ul{padding-left:19px;font-size:13px;line-height:1.6}
