@@ -183,7 +183,7 @@
   state.signOut=async()=>{
     if(pendingOffline.size&&state.user)await syncAccount(state.user);
     cancelPendingTimers();
-    if(state.client&&state.user){const {error}=await state.client.auth.signOut();if(error)throw error;}
+    if(state.client&&state.user){const {error}=await state.client.auth.signOut({scope:'local'});if(error)throw error;}
     applyingRemote=true;try{localKeys().forEach(key=>nativeRemove.call(local,key));}finally{applyingRemote=false;}
     state.user=null;state.ready=false;state.syncReady=false;pendingOffline.clear();pendingOwner='';nativeRemove.call(local,pendingKey);nativeRemove.call(local,ownerKey);updateStatus('offline');emit('homeform:signed-out');
   };
@@ -222,7 +222,7 @@
       catch(error){updateStatus('error',error.message||'同步失败');emit('homeform:sync-result',{message:'同步失败，已保留本机数据'});}
       return;
     }
-    if(!event.target.closest('#cloudSignout'))return;
+    if(!event.target.closest('#cloudSignout, #cloudSwitchAccount'))return;
     try{await state.signOut();location.hash='#login';}catch(error){window.homeformToast?.(error.message||'退出登录失败');}
   });
   window.addEventListener('online',()=>{if(state.user)state.syncNow().catch(error=>updateStatus('error',error.message||'同步失败'));});

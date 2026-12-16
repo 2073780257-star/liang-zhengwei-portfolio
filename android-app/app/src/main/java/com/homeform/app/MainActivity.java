@@ -17,6 +17,7 @@ import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.webkit.ValueCallback;
 import android.widget.Toast;
 
 import androidx.webkit.WebViewAssetLoader;
@@ -29,8 +30,10 @@ public final class MainActivity extends Activity {
     private static final String LOCAL_URL = "https://appassets.androidplatform.net/assets/index.html";
     private static final int HOMEFORM_LIME = Color.rgb(210, 245, 59);
     private static final int REQUEST_CAMERA_PERMISSION = 7201;
+    private static final int REQUEST_AVATAR_IMAGE = 7202;
     private WebView webView;
     private PermissionRequest pendingCameraRequest;
+    private ValueCallback<Uri[]> pendingImageChooser;
     private boolean usingLocalFallback;
 
     @Override
@@ -45,11 +48,11 @@ public final class MainActivity extends Activity {
         webView.setBackgroundColor(Color.rgb(245, 246, 240));
         WebSettings settings = webView.getSettings();
         settings.setJavaScriptEnabled(true);
-        settings.setUserAgentString(settings.getUserAgentString() + " HOMEFORMAndroid/0.9.0");
+        settings.setUserAgentString(settings.getUserAgentString() + " HOMEFORMAndroid/0.9.1");
         settings.setDomStorageEnabled(true);
         settings.setMediaPlaybackRequiresUserGesture(false);
         settings.setAllowFileAccess(false);
-        settings.setAllowContentAccess(false);
+        settings.setAllowContentAccess(true);
         settings.setSupportMultipleWindows(false);
         settings.setJavaScriptCanOpenWindowsAutomatically(false);
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
@@ -93,6 +96,23 @@ public final class MainActivity extends Activity {
 
         webView.setWebChromeClient(new WebChromeClient() {
             @Override
+            public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback,
+                                             FileChooserParams params) {
+                if (pendingImageChooser != null) pendingImageChooser.onReceiveValue(null);
+                pendingImageChooser = callback;
+                Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT)
+                        .addCategory(Intent.CATEGORY_OPENABLE)
+                        .setType("image/*");
+                try {
+                    startActivityForResult(intent, REQUEST_AVATAR_IMAGE);
+                } catch (ActivityNotFoundException error) {
+                    pendingImageChooser.onReceiveValue(null);
+                    pendingImageChooser = null;
+                }
+                return true;
+            }
+
+            @Override
             public void onPermissionRequest(PermissionRequest request) {
                 runOnUiThread(() -> handleWebPermissionRequest(request));
             }
@@ -110,6 +130,18 @@ public final class MainActivity extends Activity {
             return;
         }
         webView.loadUrl(REMOTE_URL + "?source=android&launch=" + System.currentTimeMillis());
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode != REQUEST_AVATAR_IMAGE || pendingImageChooser == null) return;
+        Uri uri = resultCode == RESULT_OK && data != null ? data.getData() : null;
+        boolean image = uri != null && "content".equals(uri.getScheme())
+                && getContentResolver().getType(uri) != null
+                && getContentResolver().getType(uri).startsWith("image/");
+        pendingImageChooser.onReceiveValue(image ? new Uri[]{uri} : null);
+        pendingImageChooser = null;
     }
 
     @Override
@@ -240,6 +272,10 @@ public final class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        if (pendingImageChooser != null) {
+            pendingImageChooser.onReceiveValue(null);
+            pendingImageChooser = null;
+        }
         if (pendingCameraRequest != null) {
             pendingCameraRequest.deny();
             pendingCameraRequest = null;
