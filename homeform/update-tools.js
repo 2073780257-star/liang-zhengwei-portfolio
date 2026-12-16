@@ -1,6 +1,6 @@
 /* Web releases and signed Android releases are checked independently. */
 (() => {
-  const webVersion = '0.9.2';
+  const webVersion = '0.9.3';
   const base = 'https://2073780257-star.github.io/liang-zhengwei-portfolio/homeform/';
   const androidManifest = 'https://raw.githubusercontent.com/2073780257-star/liang-zhengwei-portfolio/main/homeform/android-release.json';
   const androidVersion = navigator.userAgent.match(/HOMEFORMAndroid\/(\d+\.\d+\.\d+)/)?.[1] || null;
@@ -15,9 +15,11 @@
   const safeApk = url => {
     try {
       const u=new URL(url);
-      return u.protocol==='https:' && u.hostname==='github.com' &&
-        u.pathname.startsWith('/2073780257-star/liang-zhengwei-portfolio/releases/download/') &&
-        /\.apk$/i.test(u.pathname) ? u.href : null;
+      const release=u.hostname==='github.com' &&
+        u.pathname.startsWith('/2073780257-star/liang-zhengwei-portfolio/releases/download/') && /\.apk$/i.test(u.pathname);
+      const hosted=u.hostname==='raw.githubusercontent.com' &&
+        /^\/2073780257-star\/liang-zhengwei-portfolio\/main\/homeform\/downloads\/HOMEFORM-\d+\.\d+\.\d+\.apk$/.test(u.pathname);
+      return u.protocol==='https:' && !u.username && !u.password && !u.port && (release||hosted) ? u.href : null;
     } catch { return null; }
   };
   const row = () => `<button type="button" class="mine-utility" id="checkHomeformUpdates">
@@ -53,17 +55,20 @@
       const info=await fetchJson(base+'release-info.json?t='+Date.now());
       if(!versionParts(info.webVersion))throw new Error('invalid');
       const found={web:newer(info.webVersion,webVersion)?info:null,apk:null,androidChecked:!androidVersion};
-      if(androidVersion){
+      {
         try {
           const release=await fetchJson(androidManifest+'?t='+Date.now());
           if(!release||typeof release!=='object')throw new Error('invalid');
           found.androidChecked=true;
           const url=safeApk(release.apkUrl);
-          if(url && versionParts(release.version) &&
+          if(url && versionParts(release.version) && !androidVersion){
+            found.download={version:release.version,url};
+          }
+          if(androidVersion && url && versionParts(release.version) &&
               (newer(release.version,androidVersion)||(testBuild&&release.version===androidVersion))){
             found.apk={version:release.version,url,notes:typeof release.notes==='string'?release.notes.slice(0,1200):''};
           }
-        } catch { found.androidChecked=false; }
+        } catch { if(androidVersion)found.androidChecked=false; }
       }
       found.label=found.apk?`${testBuild?'可安装正式版':'发现安卓'} ${found.apk.version}`:found.web?`发现网页 ${found.web.webVersion}`:
         !found.androidChecked?'网页已是最新 · 安卓检查失败':androidVersion?'未发现已发布的新版安装包':`网页 ${webVersion} · 已是最新`;
@@ -97,6 +102,10 @@
       const notes=document.createElement('p');notes.textContent=found.apk.notes;dialog.append(notes);
     }
     const actions=document.createElement('div');actions.className='avatar-dialog-actions';
+    if(found.download){
+      const link=document.createElement('a');link.className='primary';link.href=found.download.url;
+      link.textContent='下载安卓安装包 '+found.download.version;link.rel='noopener noreferrer';actions.append(link);
+    }
     if(found.apk){
       const link=document.createElement('a');link.className='primary';link.href=found.apk.url;
       link.textContent=testBuild?'下载正式版 APK':'下载安卓安装包';link.rel='noopener noreferrer';actions.append(link);

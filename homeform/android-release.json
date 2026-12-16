@@ -1,5 +1,6 @@
 {
-  "version": null,
-  "apkUrl": null,
-  "notes": ""
+  "version": "0.9.2",
+  "apkUrl": "https://raw.githubusercontent.com/2073780257-star/liang-zhengwei-portfolio/main/homeform/downloads/HOMEFORM-0.9.2.apk",
+  "sha256": "fe774599f334a5352144a5624ddba996107c1c77d3fa29dc98719f2ba992120b",
+  "notes": "支持登录、账号切换、头像设置、联网加载与版本检查。"
 }

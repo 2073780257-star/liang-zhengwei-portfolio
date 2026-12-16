@@ -38,7 +38,7 @@ async function manual(state) {
   await tick();await tick();
 }
 test('reports current web version',async()=>{
-  const s=setup('Chrome',{web:{webVersion:'0.9.2'}});
+  const s=setup('Chrome',{web:{webVersion:'0.9.3'}});
   await manual(s);
   assert.match(s.status.textContent,/已是最新/);
   assert.equal(s.dialogs[0].children[0].textContent,'检查更新');
@@ -69,4 +69,11 @@ test('network errors do not claim the app is current',async()=>{
   await manual(s);
   assert.match(s.status.textContent,/检查失败/);
   assert.equal(s.dialogs.length,0);
+});
+test('offers the hosted project APK for first installation in a browser',async()=>{
+  const url='https://raw.githubusercontent.com/2073780257-star/liang-zhengwei-portfolio/main/homeform/downloads/HOMEFORM-0.9.2.apk';
+  const s=setup('Chrome',{web:{webVersion:'0.9.3'},android:{version:'0.9.2',apkUrl:url}});
+  await manual(s);
+  const actions=s.dialogs[0].children.find(x=>x.className==='avatar-dialog-actions');
+  assert.equal(actions.children[0].href,url);
 });
