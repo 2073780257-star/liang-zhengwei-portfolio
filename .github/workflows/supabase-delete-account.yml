@@ -1,0 +1,27 @@
+name: Deploy HOMEFORM account deletion
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [homeform-launch-prep]
+    paths:
+      - "supabase/functions/delete-account/**"
+      - ".github/workflows/supabase-delete-account.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - name: Deploy account deletion function
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: |
+          : "${SUPABASE_ACCESS_TOKEN:?Missing Supabase access token}"
+          supabase functions deploy delete-account --project-ref hubljkrddowgwhuqaier --no-verify-jwt

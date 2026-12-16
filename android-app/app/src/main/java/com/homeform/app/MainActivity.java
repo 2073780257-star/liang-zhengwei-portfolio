@@ -24,11 +24,15 @@ import androidx.webkit.WebViewClientCompat;
 
 public final class MainActivity extends Activity {
     private static final String APP_ASSET_HOST = "appassets.androidplatform.net";
-    private static final String START_URL = "https://appassets.androidplatform.net/assets/index.html";
+    private static final String REMOTE_HOST = "2073780257-star.github.io";
+    private static final String REMOTE_PATH = "/liang-zhengwei-portfolio/homeform/";
+    private static final String REMOTE_URL = "https://2073780257-star.github.io/liang-zhengwei-portfolio/homeform/";
+    private static final String LOCAL_URL = "https://appassets.androidplatform.net/assets/index.html";
     private static final int HOMEFORM_LIME = Color.rgb(210, 245, 59);
     private static final int REQUEST_CAMERA_PERMISSION = 7201;
     private WebView webView;
     private PermissionRequest pendingCameraRequest;
+    private boolean usingLocalFallback;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -42,6 +46,7 @@ public final class MainActivity extends Activity {
         webView.setBackgroundColor(Color.rgb(245, 246, 240));
         WebSettings settings = webView.getSettings();
         settings.setJavaScriptEnabled(true);
+        settings.setUserAgentString(settings.getUserAgentString() + " HOMEFORMAndroid/0.9.0");
         settings.setDomStorageEnabled(true);
         settings.setMediaPlaybackRequiresUserGesture(false);
         settings.setAllowFileAccess(false);
@@ -64,6 +69,15 @@ public final class MainActivity extends Activity {
             @Override
             public android.webkit.WebResourceResponse shouldInterceptRequest(WebView view, String url) {
                 return assetLoader.shouldInterceptRequest(Uri.parse(url));
+            }
+
+            @Override
+            public void onReceivedError(WebView view, WebResourceRequest request, android.webkit.WebResourceError error) {
+                super.onReceivedError(view, request, error);
+                if (request.isForMainFrame() && !usingLocalFallback && isRemoteHomeform(request.getUrl())) {
+                    usingLocalFallback = true;
+                    view.loadUrl(LOCAL_URL + "?source=android");
+                }
             }
 
             @Override
@@ -92,10 +106,35 @@ public final class MainActivity extends Activity {
 
         setContentView(webView, new ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        if (openAuthCallback(getIntent())) return;
         if (savedInstanceState != null && webView.restoreState(savedInstanceState) != null) {
             return;
         }
-        webView.loadUrl(START_URL);
+        webView.loadUrl(REMOTE_URL + "?source=android&launch=" + System.currentTimeMillis());
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        openAuthCallback(intent);
+    }
+
+    private boolean openAuthCallback(Intent intent) {
+        Uri uri = intent == null ? null : intent.getData();
+        if (uri == null || !"com.homeform.app".equals(uri.getScheme())
+                || !"auth-callback".equals(uri.getHost())) return false;
+        String code = uri.getQueryParameter("code");
+        if (code == null || code.isEmpty()) {
+            Toast.makeText(this, "验证链接无效或已过期，请重新申请", Toast.LENGTH_LONG).show();
+            return false;
+        }
+        Uri destination = Uri.parse(REMOTE_URL).buildUpon()
+                .appendQueryParameter("source", "android")
+                .appendQueryParameter("code", code).build();
+        setIntent(new Intent(this, MainActivity.class));
+        webView.loadUrl(destination.toString());
+        return true;
     }
 
     private void configureSystemBars() {
@@ -111,7 +150,9 @@ public final class MainActivity extends Activity {
 
     private void handleWebPermissionRequest(PermissionRequest request) {
         Uri origin = request.getOrigin();
-        boolean trustedOrigin = origin != null && APP_ASSET_HOST.equals(origin.getHost());
+        boolean trustedOrigin = origin != null && (
+                ("https".equals(origin.getScheme()) && APP_ASSET_HOST.equals(origin.getHost()))
+                || ("https".equals(origin.getScheme()) && REMOTE_HOST.equals(origin.getHost())));
         boolean asksForCamera = false;
         for (String resource : request.getResources()) {
             if (PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(resource)) {
@@ -150,7 +191,7 @@ public final class MainActivity extends Activity {
     }
 
     private boolean openOutsideAppIfNeeded(Uri uri) {
-        if (uri != null && APP_ASSET_HOST.equals(uri.getHost())) return false;
+        if (uri != null && (("https".equals(uri.getScheme()) && APP_ASSET_HOST.equals(uri.getHost())) || isRemoteHomeform(uri))) return false;
         if (uri == null || !("https".equals(uri.getScheme()) || "http".equals(uri.getScheme()))) {
             return true;
         }
@@ -160,6 +201,14 @@ public final class MainActivity extends Activity {
             Toast.makeText(this, "没有可打开此链接的浏览器", Toast.LENGTH_SHORT).show();
         }
         return true;
+    }
+
+    private boolean isRemoteHomeform(Uri uri) {
+        return uri != null
+                && "https".equals(uri.getScheme())
+                && REMOTE_HOST.equals(uri.getHost())
+                && uri.getPath() != null
+                && uri.getPath().startsWith(REMOTE_PATH);
     }
 
     @Override

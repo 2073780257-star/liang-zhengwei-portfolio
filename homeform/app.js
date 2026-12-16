@@ -26,7 +26,8 @@ async function acquireScreenWakeLock(){
 }
 function releaseScreenWakeLock(){const lock=wakeLock;wakeLock=null;if(lock&&!lock.released)lock.release().catch(()=>{});}
 function toast(t){$('#toast').textContent=t;$('#toast').style.display='block';clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('#toast').style.display='none',3500);}
-function go(to){if(session&&['running','paused','loading','error'].includes(session.status)){askEnd();return;}if(coachRun&&['home','plan','train'].includes(to))coachRun=null;current=to;history.replaceState(null,'','#'+to);render();scrollTo(0,0);}
+window.homeformToast=toast;
+function go(to){if(session&&['running','paused','loading','error'].includes(session.status)){askEnd();return;}if(window.homeformCloud?.configured&&!window.homeformCloud.user&&to!=='login')to='login';if(coachRun&&['home','plan','train'].includes(to))coachRun=null;current=to;history.replaceState(null,'','#'+to);render();scrollTo(0,0);}
 window.homeformStartPlan=routine=>{
  if(!routine?.moves?.length)return;
  const index=routine.moves.findIndex((_,i)=>!HomeformCoach.moveCompleted(records,routine,i));
@@ -37,6 +38,9 @@ window.homeformCancelCoach=()=>{coachRun=null;};
 window.homeformCoachContext=()=>coachRun;
 const nextCoachIndex=()=>coachRun?coachRun.routine.moves.findIndex((_,index)=>index>coachRun.index&&!HomeformCoach.moveCompleted(records,coachRun.routine,index)):-1;
 function render(){
+ if(window.homeformCloud?.configured&&(!window.homeformCloud.user||window.homeformCloud.recovering))current='login';
+ document.body.classList.toggle('is-login',current==='login');
+ if(current==='login'){document.querySelectorAll('.bottom button').forEach(b=>b.removeAttribute('aria-current'));window.homeformCloud?.renderLogin?.(app);return;}
  if(window.renderExpanded?.({current,plan,records,own:own(),totalMinutes:totalMinutes(),nav,heading,figure,escapeHTML}))return;
  document.querySelectorAll('.bottom button').forEach(b=>{b.removeAttribute('aria-current');if(b.dataset.nav===(['detail','prepare','active'].includes(current)?'train':['history','record','result'].includes(current)?'mine':current))b.setAttribute('aria-current','page');});
  if(current==='home')app.innerHTML=heading('今天，动一动就好。','小空间也能开始。选择适合自己的时间，随时暂停。')+`<div class="grid"><div class="stack"><section class="card hero"><div><span class="badge">无器械 · 入门</span><h2>从一组深蹲开始</h2><p class="muted">先看动作，再选择手动跟练或摄像头辅助。</p>${nav('detail','查看今天的训练',true)}</div>${figure}</section><section class="card"><h2>本周计划</h2><p class="muted">${escapeHTML(plan.goal)} · 每次 ${plan.minutes} 分钟 · 每周 ${plan.weekly} 次</p><div class="actions">${nav('plan','调整我的计划')}${nav('history','查看训练记录')}</div></section></div><section class="card"><h2>自己的进步，自己看见</h2><div class="stat-row"><div class="stat"><b>${own().length}</b><span>已保存训练</span></div><div class="stat"><b>${totalMinutes()}</b><span>累计分钟</span></div><div class="stat"><b>${plan.weekly}</b><span>每周目标</span></div></div><p class="notice">首次试用可以先选择手动跟练。示例视频只用于验证识别，不计入你的训练统计。</p>${nav('train','选择练习')}</section></div>`;
@@ -315,9 +319,17 @@ document.addEventListener('click',async e=>{
 document.addEventListener('submit',e=>{if(e.target.id!=='planForm')return;e.preventDefault();const p={goal:$('#goal').value,minutes:Number($('#minutes').value),weekly:Number($('#weekly').value),equipment:$('#equipment')?.value||plan.equipment||'无需器械',volumeAdjustment:0},profile=read('homeform.profile.v1',null),nextProfile=profile?{...profile,goal:p.goal,minutes:p.minutes,weekly:p.weekly,equipment:p.equipment}:null;if(write('homeform.plan.v2',p)){if(nextProfile&&!write('homeform.profile.v1',nextProfile)){write('homeform.plan.v2',plan);toast('偏好无法保存，计划未更新。');return;}plan=p;if(nextProfile)window.homeformSyncPlanProfile?.(nextProfile);toast('计划已保存');go('plan');}else toast('无法保存计划，请检查浏览器本地存储权限。');});
 document.addEventListener('change',e=>{if(e.target.id==='voiceOption'){voice=e.target.checked;write('homeform.voice',voice);}if(e.target.id==='cameraFacing'){cameraFacing=e.target.value==='environment'?'environment':'user';write('homeform.cameraFacing',cameraFacing);}});
 $('#confirm').addEventListener('cancel',()=>{resume();});
-window.addEventListener('hashchange',()=>{const route=location.hash.slice(1);if(session&&['running','paused','loading','error'].includes(session.status)){history.replaceState(null,'','#active');askEnd();}else go(['home','plan','setup','train','mine','history','settings','movement','prepare','detail','welcome','onboarding','progress','favorites','reminders','privacy'].includes(route)?route:'home');});
+window.addEventListener('hashchange',()=>{const route=location.hash.slice(1);if(session&&['running','paused','loading','error'].includes(session.status)){history.replaceState(null,'','#active');askEnd();}else go(['home','plan','setup','train','mine','history','settings','movement','prepare','detail','welcome','onboarding','progress','favorites','reminders','privacy','login'].includes(route)?route:'home');});
 window.addEventListener('beforeunload',e=>{if(session&&['running','paused'].includes(session.status)){e.preventDefault();e.returnValue='';}});
 window.addEventListener('pagehide',()=>{if(session?.status==='running')updateClock();cleanup();});
 window.addEventListener('pageshow',()=>{if(session&&current==='active'&&session.mode==='camera'&&session.status==='running'&&!stream){session.status='error';app.innerHTML=activeMarkup();$('#state').textContent='摄像头已关闭';$('#pause').disabled=true;$('#recovery').hidden=false;feedback('离开此页面后，浏览器关闭了摄像头。请重新尝试，或切换手动跟练。','error');}});
 window.addEventListener('visibilitychange',()=>{if(document.hidden&&session?.status==='running')pause(false);});
-current=['home','plan','setup','train','mine','history','settings','movement','prepare','detail','welcome','onboarding','progress','favorites','reminders','privacy'].includes(location.hash.slice(1))?location.hash.slice(1):'home';render();
+window.addEventListener('homeform:signed-in',e=>{records=read('homeform.records.v2',[]);if(!Array.isArray(records))records=[];plan=read('homeform.plan.v2',plan);voice=read('homeform.voice',true);current='home';history.replaceState(null,'','#home');render();if(e.detail?.offline)toast('账号已登录，云端同步暂不可用');});
+window.addEventListener('homeform:password-recovery',()=>{current='login';render();});
+window.addEventListener('homeform:signed-out',()=>{records=[];plan={minutes:10,goal:'开始活动',weekly:3};voice=true;current='login';history.replaceState(null,'','#login');render();});
+window.addEventListener('homeform:cloud-updated',()=>{records=read('homeform.records.v2',[]);if(!Array.isArray(records))records=[];plan=read('homeform.plan.v2',plan);voice=read('homeform.voice',true);if(!session)render();});
+window.addEventListener('homeform:cloud-status',e=>{const detail=e.detail||{},label=$('#accountAccessLabel');if(label)label.textContent=detail.user?'账号':'登录';});
+window.addEventListener('homeform:sync-result',e=>toast(e.detail?.message||'同步状态已更新'));
+const initialRoute=['home','plan','setup','train','mine','history','settings','movement','prepare','detail','welcome','onboarding','progress','favorites','reminders','privacy','login'].includes(location.hash.slice(1))?location.hash.slice(1):'home';
+if(window.homeformCloud?.configured)window.homeformCloud.readyPromise.then(()=>{current=window.homeformCloud.user&&!window.homeformCloud.recovering?initialRoute:'login';if(current==='login'&&!window.homeformCloud.recovering)history.replaceState(null,'','#login');render();});
+else{current=initialRoute;render();}

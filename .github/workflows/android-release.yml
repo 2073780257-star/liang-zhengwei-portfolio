@@ -1,0 +1,47 @@
+name: Build signed HOMEFORM release
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: android-actions/setup-android@v4
+      - name: Install Android SDK
+        run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: "9.6.0"
+      - name: Build signed APK and app bundle
+        working-directory: android-app
+        env:
+          STORE_BASE64: ${{ secrets.HOMEFORM_RELEASE_STORE_BASE64 }}
+          HOMEFORM_RELEASE_STORE_PASSWORD: ${{ secrets.HOMEFORM_RELEASE_STORE_PASSWORD }}
+          HOMEFORM_RELEASE_KEY_ALIAS: ${{ secrets.HOMEFORM_RELEASE_KEY_ALIAS }}
+          HOMEFORM_RELEASE_KEY_PASSWORD: ${{ secrets.HOMEFORM_RELEASE_KEY_PASSWORD }}
+        run: |
+          : "${STORE_BASE64:?Missing signing store}"
+          : "${HOMEFORM_RELEASE_STORE_PASSWORD:?Missing store password}"
+          : "${HOMEFORM_RELEASE_KEY_ALIAS:?Missing key alias}"
+          : "${HOMEFORM_RELEASE_KEY_PASSWORD:?Missing key password}"
+          export HOMEFORM_RELEASE_STORE_FILE="$RUNNER_TEMP/homeform-release.jks"
+          trap 'rm -f "$HOMEFORM_RELEASE_STORE_FILE"' EXIT
+          printf '%s' "$STORE_BASE64" | base64 --decode > "$HOMEFORM_RELEASE_STORE_FILE"
+          gradle --no-daemon :app:assembleRelease :app:bundleRelease
+      - uses: actions/upload-artifact@v6
+        with:
+          name: HOMEFORM-0.9.0-release
+          path: |
+            android-app/app/build/outputs/apk/release/*.apk
+            android-app/app/build/outputs/bundle/release/*.aab
+          if-no-files-found: error
+          retention-days: 30
