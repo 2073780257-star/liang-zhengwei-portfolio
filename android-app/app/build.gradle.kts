@@ -8,7 +8,7 @@ android {
 
     defaultConfig {
         applicationId = "com.homeform.app"
-        minSdk = 23
+        minSdk = 24
         targetSdk = 34
         versionCode = 806
         versionName = "0.8.6"
