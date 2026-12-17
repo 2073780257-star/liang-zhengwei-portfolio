@@ -10,7 +10,17 @@ if(!plan||![5,10,15,20].includes(Number(plan.minutes)))plan={minutes:10,goal:'�
 let voice=read('homeform.voice',true), cameraFacing=read('homeform.cameraFacing','user'), current='home', session=null, model=null, modelLoading=null, stream=null, objectUrl=null, movementRecognizer=null;
 let coachRun=null;
 let raf=0,timer=0,epoch=0,poseGeneration=0,inferenceGeneration=-1,lastFrame=-1,processing=false,inferenceBlocked=false,inferenceTime=0,inferencePromise=null,poseWarmed=false,lastMessage='',lossStart=0,side=null,savedId=null,pendingFile=null,toastTimer,loadingPose=null,wakeLock=null;
+let modelWarmup=null,warmupScheduled=false;
 const speechCooldowns=new Map();
+const nativeVoice=window.homeformTts;
+if(nativeVoice)nativeVoice.onmessage=event=>{
+ const status=$('#speechStatus');
+ if(status)status.textContent=({initializing:'正在准备安卓语音',speaking:'语音正在播报',done:'播报结束',unavailable:'安卓语音不可用，请检查系统文字转语音引擎和中文语音包。'})[event.data]||'';
+};
+function stopSpeech(){
+ if(nativeVoice)nativeVoice.postMessage(JSON.stringify({action:'stop'}));
+ if(window.speechSynthesis)window.speechSynthesis.cancel();
+}
 const counter=new HomefitPose.SquatCounter();
 window.homeformUpdatePlan=p=>{if(p&&typeof p==='object')plan=p;};
 const figure='<svg viewBox="0 0 160 180" aria-hidden="true"><circle cx="82" cy="31" r="15" fill="#76dfc6"/><g fill="none" stroke="#afbbbfa0" stroke-width="11" stroke-linecap="round"><path d="M78 55 L67 103 L39 123 L67 159 M67 103 L110 112 L124 159 M75 62 L105 78 L137 65"/></g><path d="M20 170 H146" stroke="#4c6370" stroke-width="2"/></svg>';
@@ -41,6 +51,7 @@ function render(){
  if(window.homeformCloud?.configured&&(!window.homeformCloud.user||window.homeformCloud.recovering))current='login';
  document.body.classList.toggle('is-login',current==='login');
  if(current==='login'){document.querySelectorAll('.bottom button').forEach(b=>b.removeAttribute('aria-current'));window.homeformCloud?.renderLogin?.(app);return;}
+ if(current==='home')scheduleModelWarmup();
  if(window.renderExpanded?.({current,plan,records,own:own(),totalMinutes:totalMinutes(),nav,heading,figure,escapeHTML}))return;
  document.querySelectorAll('.bottom button').forEach(b=>{b.removeAttribute('aria-current');if(b.dataset.nav===(['detail','prepare','active'].includes(current)?'train':['history','record','result'].includes(current)?'mine':current))b.setAttribute('aria-current','page');});
  if(current==='home')app.innerHTML=heading('今天，动一动就好。','小空间也能开始。选择适合自己的时间，随时暂停。')+`<div class="grid"><div class="stack"><section class="card hero"><div><span class="badge">无器械 · 入门</span><h2>从一组深蹲开始</h2><p class="muted">先看动作，再选择手动跟练或摄像头辅助。</p>${nav('detail','查看今天的训练',true)}</div>${figure}</section><section class="card"><h2>本周计划</h2><p class="muted">${escapeHTML(plan.goal)} · 每次 ${plan.minutes} 分钟 · 每周 ${plan.weekly} 次</p><div class="actions">${nav('plan','调整我的计划')}${nav('history','查看训练记录')}</div></section></div><section class="card"><h2>自己的进步，自己看见</h2><div class="stat-row"><div class="stat"><b>${own().length}</b><span>已保存训练</span></div><div class="stat"><b>${totalMinutes()}</b><span>累计分钟</span></div><div class="stat"><b>${plan.weekly}</b><span>每周目标</span></div></div><p class="notice">首次试用可以先选择手动跟练。示例视频只用于验证识别，不计入你的训练统计。</p>${nav('train','选择练习')}</section></div>`;
@@ -77,10 +88,11 @@ function resultMarkup(r,stored){
 function speech(text,options=false){
  const cfg=typeof options==='boolean'?{force:options}:options||{};
  if(!voice&&!cfg.force)return;const el=$('#speechStatus');
- const synth=window.speechSynthesis;if(!synth||typeof SpeechSynthesisUtterance==='undefined'){if(el)el.textContent='当前浏览器不支持语音，文字提示仍可使用。';return;}
  const now=performance.now(),key=cfg.key||'coach',cooldown=cfg.cooldown??3500;
  if(!cfg.important&&now-(speechCooldowns.get(key)||-Infinity)<cooldown)return;
  if(!cfg.important)speechCooldowns.set(key,now);
+ if(nativeVoice){nativeVoice.postMessage(JSON.stringify({action:'speak',text:String(text).slice(0,240)}));return;}
+ const synth=window.speechSynthesis;if(!synth||typeof SpeechSynthesisUtterance==='undefined'){if(el)el.textContent='当前浏览器不支持语音，文字提示仍可使用。';return;}
  const u=new SpeechSynthesisUtterance(text);u.lang='zh-CN';u.rate=1;const zhVoice=synth.getVoices?.().find(v=>/^zh(-|_)/i.test(v.lang));if(zhVoice)u.voice=zhVoice;u.onstart=()=>{const s=$('#speechStatus');if(s)s.textContent='语音正在播报';};u.onend=()=>{const s=$('#speechStatus');if(s)s.textContent='播报结束';};u.onerror=e=>{const s=$('#speechStatus');if(s&&!['canceled','interrupted'].includes(e.error))s.textContent='语音未播放，请使用文字提示或点击试听重试。';};synth.speak(u);
 }
 function feedback(text,kind='',speak=false,speechOptions={}){const f=$('#feedback');if(f){f.textContent=text;f.className='feedback '+kind;}if(speak&&text!==lastMessage)speech(text,speechOptions);lastMessage=text;}
@@ -107,12 +119,29 @@ function updateFeelingSuggestion(){
 function loadModel(){
  if(model)return Promise.resolve(model);if(modelLoading)return modelLoading;
  modelLoading=new Promise((resolve,reject)=>{
-  const bases=['https://cdn.jsdelivr.net/npm/@mediapipe/pose@0.5.1675469404/','https://unpkg.com/@mediapipe/pose@0.5.1675469404/'];
+  const bases=[new URL('pose-runtime-0.5.1675469404/',location.href).href,'https://cdn.jsdelivr.net/npm/@mediapipe/pose@0.5.1675469404/','https://unpkg.com/@mediapipe/pose@0.5.1675469404/'];
   const setup=async index=>{const base=bases[index];let instance;try{instance=new Pose({locateFile:f=>new URL(f,base).href});loadingPose=instance;const complexity=(navigator.hardwareConcurrency||4)<=6?0:1;instance.setOptions({modelComplexity:complexity,smoothLandmarks:true,minDetectionConfidence:.5,minTrackingConfidence:.5});instance.onResults(onPose);if(typeof instance.initialize==='function')await withTimeout(instance.initialize(),30000,'姿态模型初始化超时。');model=instance;loadingPose=null;resolve(instance);}catch(e){try{const closing=instance?.close?.();closing?.catch?.(()=>{});}catch{}if(loadingPose===instance)loadingPose=null;if(index+1<bases.length){setup(index+1);return;}reject(new Error('姿态模型初始化失败。请检查模型资源网络，或用 Safari 重新打开。 '+(e?.message||'')));}};
   if(window.Pose){setup(0);return;}
   const previous=document.querySelector('script[data-pose]');if(previous)previous.remove();
   const load=index=>{if(index>=bases.length){reject(new Error('识别模型资源无法连接。请检查网络后重试，或切换手动跟练。'));return;}const tag=document.createElement('script');tag.dataset.pose='true';tag.src=new URL('pose.js',bases[index]).href;let done=false;const timeout=setTimeout(()=>{if(done)return;done=true;tag.remove();load(index+1);},15000);tag.onload=()=>{if(done)return;done=true;clearTimeout(timeout);setup(index);};tag.onerror=()=>{if(done)return;done=true;clearTimeout(timeout);tag.remove();load(index+1);};document.head.appendChild(tag);};load(0);
  }).finally(()=>modelLoading=null);return modelLoading;
+}
+function scheduleModelWarmup(){
+ if(warmupScheduled||modelWarmup||poseWarmed||!navigator.userAgent.includes('HOMEFORMAndroid/'))return;
+ warmupScheduled=true;
+ const run=()=>{
+  warmupScheduled=false;
+  if(document.hidden||session||current!=='home')return;
+  modelWarmup=(async()=>{
+   const instance=await loadModel();
+   if(session)return;
+   const canvas=document.createElement('canvas');canvas.width=canvas.height=64;
+   await withTimeout(instance.send({image:canvas}),60000,'模型预热超时');
+   poseWarmed=true;
+  })().catch(()=>{}).finally(()=>{modelWarmup=null;});
+ };
+ if(window.requestIdleCallback)window.requestIdleCallback(run,{timeout:5000});
+ else setTimeout(run,1500);
 }
 function withTimeout(p,ms,message){let t;return Promise.race([p,new Promise((_,reject)=>t=setTimeout(()=>reject(new Error(message)),ms))]).finally(()=>clearTimeout(t));}
 function coachMetric(){
@@ -147,7 +176,7 @@ function activeMarkup(){
  const angleName=key==='pushup'?'肘关节角度':key==='plank'?'身体排列角度':'膝关节角度';
  const c=session.coach;
  const coachBlock=c?`<section class="card coach-active"><span class="eyebrow">正在跟练 · 动作 ${c.moveIndex+1} / ${c.totalMoves}</span><h2>${escapeHTML(c.move.name)}</h2><strong id="coachProgress">第 1 / ${c.move.sets} 组 · 本组 0 / ${c.move.target} ${c.move.unit}</strong><p id="coachCue">${escapeHTML(c.move.cue)}</p><small id="coachDose">建议 ${c.move.sets} 组 × ${escapeHTML(c.move.display)}，组间休息 ${c.move.rest} 秒。降低难度：${escapeHTML(c.move.alternative)}</small><div class="actions"><button id="coachEasier" ${c.easier?'disabled':''}>${c.easier?'已降低难度':'这个动作太难'}</button></div></section>`:'';
-  return heading(name+' · 按自己的节奏来','全程可暂停或结束；动作识别结果为原型参考。')+coachBlock+`<div class="grid"><section class="card"><div class="row"><h2>${escapeHTML(name)} · ${session.mode==='manual'?'手动跟练':'动作识别'}</h2><span class="state" id="state">准备中</span></div><div class="video-stage ${session.mode==='camera'?'camera':''} ${session.mode==='camera'&&session.facing==='user'?'mirror':''}" id="videoStage"><video id="video" playsinline muted></video><canvas id="canvas"></canvas><div class="placeholder" id="placeholder"><img class="active-pose-guide" src="assets/character-${key}.png" alt=""><span>${session.mode==='camera'?'请保持全身和相关关节入镜':'练习示意'}</span></div></div><p class="muted small" id="sourceLabel">${session.mode==='manual'?'按自己的节奏完成；每次完成后手动记录。':'画面只在本机处理，不录制、不上传。'}</p>${session.mode==='camera'?'<p id="keepAwakeStatus" class="muted small" aria-live="polite">正在尝试保持屏幕常亮…</p>':''}</section><section class="card"><div class="row"><span id="metricLabel">${session.mode==='manual'?(plank?'手动保持计时':'手动记次'):metric}</span><span id="elapsed">00:00</span></div><div class="big" id="reps">${plank?'00:00':'0'}</div><p class="muted" id="shallow">${plank?(session.mode==='manual'?'保持自然呼吸，按舒适时长支撑。':'保持姿势稳定，计时会在关键点偏离时暂停。'):'过快提示：0 次'}</p><div id="feedback" class="feedback" role="status" aria-live="polite">正在准备本次练习…</div><p id="speechStatus" class="small muted" aria-live="polite"></p><div class="actions training-controls"><button id="manualPlus" class="primary" ${session.mode==='manual'&&!plank?'':'hidden'}>完成一次 +1</button>${c?'<button id="coachSet" class="primary">完成本组</button>':''}<button id="pause" disabled>暂停</button><button id="rest">组间休息</button><button id="end">结束本组</button></div><div class="actions" style="margin-top:12px"><button id="voiceToggle">语音提示：${voice?'开':'关'}</button><button id="voiceTest">试听语音</button></div><div id="recovery" class="list" hidden style="margin-top:16px"><button id="retry" class="primary">重新尝试</button><button id="switchManual">切换手动，保留已识别结果</button></div><details><summary>识别信息与适用范围</summary><p>${recognition}</p><p>${angleName}：<span id="angle">—</span> · 身体排列参考：<span id="torsoAngle">—</span> · 关键点：<span id="points">等待中</span></p><p>请按当前动作的机位提示入镜。光线、遮挡、衣物和设备性能会影响关键点识别；若提示不稳定，可切换手动跟练。系统不会判断全部动作错误，也不替代专业指导。</p></details></section></div>`;
+  return heading(name+' · 按自己的节奏来','全程可暂停或结束；动作识别结果为原型参考。')+coachBlock+`<div class="grid"><section class="card"><div class="row"><h2>${escapeHTML(name)} · ${session.mode==='manual'?'手动跟练':'动作识别'}</h2><span class="state" id="state">准备中</span></div><div class="video-stage ${session.mode==='camera'?'camera':''} ${session.mode==='camera'&&session.facing==='user'?'mirror':''}" id="videoStage"><video id="video" playsinline muted></video><canvas id="canvas"></canvas><div class="placeholder" id="placeholder"><img class="active-pose-guide" src="assets/character-${key}.png?v=3" alt=""><span>${session.mode==='camera'?'请保持全身和相关关节入镜':'练习示意'}</span></div></div><p class="muted small" id="sourceLabel">${session.mode==='manual'?'按自己的节奏完成；每次完成后手动记录。':'画面只在本机处理，不录制、不上传。'}</p>${session.mode==='camera'?'<p id="keepAwakeStatus" class="muted small" aria-live="polite">正在尝试保持屏幕常亮…</p>':''}</section><section class="card"><div class="row"><span id="metricLabel">${session.mode==='manual'?(plank?'手动保持计时':'手动记次'):metric}</span><span id="elapsed">00:00</span></div><div class="big" id="reps">${plank?'00:00':'0'}</div><p class="muted" id="shallow">${plank?(session.mode==='manual'?'保持自然呼吸，按舒适时长支撑。':'保持姿势稳定，计时会在关键点偏离时暂停。'):'过快提示：0 次'}</p><div id="feedback" class="feedback" role="status" aria-live="polite">正在准备本次练习…</div><p id="speechStatus" class="small muted" aria-live="polite"></p><div class="actions training-controls"><button id="manualPlus" class="primary" ${session.mode==='manual'&&!plank?'':'hidden'}>完成一次 +1</button>${c?'<button id="coachSet" class="primary">完成本组</button>':''}<button id="pause" disabled>暂停</button><button id="rest">组间休息</button><button id="end">结束本组</button></div><div class="actions" style="margin-top:12px"><button id="voiceToggle">语音提示：${voice?'开':'关'}</button><button id="voiceTest">试听语音</button></div><div id="recovery" class="list" hidden style="margin-top:16px"><button id="retry" class="primary">重新尝试</button><button id="switchManual">切换手动，保留已识别结果</button></div><details><summary>识别信息与适用范围</summary><p>${recognition}</p><p>${angleName}：<span id="angle">—</span> · 身体排列参考：<span id="torsoAngle">—</span> · 关键点：<span id="points">等待中</span></p><p>请按当前动作的机位提示入镜。光线、遮挡、衣物和设备性能会影响关键点识别；若提示不稳定，可切换手动跟练。系统不会判断全部动作错误，也不替代专业指导。</p></details></section></div>`;
 }
 async function start(mode,file){
  if(session&&['running','loading','paused'].includes(session.status))return;
@@ -181,9 +210,10 @@ async function beginSource(){
     feedback('请在浏览器弹窗中允许摄像头。');
     const cameraPromise=navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:session.facing},width:{ideal:640},height:{ideal:480}},audio:false}).then(async s=>{if(token!==epoch){s.getTracks().forEach(t=>t.stop());return s;}stream=s;v.srcObject=s;v.addEventListener('loadeddata',()=>{const stage=$('#videoStage');if(stage&&v.videoWidth&&v.videoHeight)stage.style.aspectRatio=`${v.videoWidth} / ${v.videoHeight}`;$('#placeholder').hidden=true;},{once:true});await withTimeout(v.play(),12000,'手机浏览器未能播放摄像头画面。请保持页面在前台后重试。');return s;});
     const cameraStream=await withTimeout(cameraPromise,30000,'等待摄像头授权超时。请检查浏览器权限后重试。');
+    if(modelWarmup)await modelWarmup;
     if(token!==epoch){cameraStream.getTracks().forEach(t=>t.stop());return;}
     cameraStream.getVideoTracks().forEach(track=>track.addEventListener('ended',()=>{if(token===epoch&&['loading','running','paused'].includes(session?.status))fail(new DOMException('摄像头连接已中断。请重新尝试，或切换手动跟练。','AbortError'));},{once:true}));
-    feedback('摄像头已连接，正在初始化姿态模型。手机首次加载可能较慢，请保持页面在前台。');
+    feedback(poseWarmed?'摄像头已连接，正在准备画面。':'正在准备识别模型，请保持页面在前台。');
     try{model=await withTimeout(loadModel(),95000,'姿态模型初始化超时。');}catch(modelError){if(token!==epoch)return;const pending=loadingPose;loadingPose=null;modelLoading=null;model=null;try{const closing=pending?.close?.();closing?.catch?.(()=>{});}catch{}inferenceBlocked=true;session.status='running';session.lastTick=performance.now();$('#state').textContent='模型未就绪';$('#pause').disabled=false;$('#pause').textContent='暂停';$('#recovery').hidden=false;feedback('摄像头已开启，但姿态模型没有完成初始化。画面会保持开启，目前无法识别动作；可重试或切换手动跟练。','error');speech('摄像头已开启，但动作识别暂时没有准备好，目前不能计次。请稍后重试，或切换手动跟练。',{important:true});timer=setInterval(updateClock,250);return;}
     if(token!==epoch){cameraStream.getTracks().forEach(t=>t.stop());return;}
    }else{feedback('正在加载识别模型…');await withTimeout(loadModel(),25000,'识别模型加载超时。请检查网络后重试，或切换手动跟练。');if(token!==epoch)return;}
@@ -194,12 +224,12 @@ async function beginSource(){
    if(session.demo){v.pause();feedback('正在准备模型，准备完成后从视频开头播放…');await withTimeout(model.send({image:v}),30000,'模型初始化超时，请检查网络后重试。');if(token!==epoch)return;v.currentTime=0;await v.play();}
    v.onended=async()=>{if(inferencePromise)await inferencePromise.catch(()=>{});if(token===epoch&&session?.status==='running')finish();};
   }else{$('#shallow').textContent=manualTargetCopy();$('#placeholder').hidden=false;}
-  session.status='running';session.lastTick=performance.now();$('#state').textContent='训练中';$('#pause').disabled=false;$('#pause').textContent='暂停';feedback(session.mode==='manual'?(session.exerciseKey==='plank'?'计时已开始，请保持自然呼吸。':'完成一次后点击“完成一次 +1”。'):poseWarmed?`请调整机位，确保${session.exercise}所需关节完整入镜。`:'摄像头已连接，正在准备首次识别。手机上首次加载可能较慢，请保持页面在前台。');counter.rearm();movementRecognizer?.rearm();lastFrame=-1;
+  session.status='running';session.lastTick=performance.now();$('#state').textContent='训练中';$('#pause').disabled=false;$('#pause').textContent='暂停';feedback(session.mode==='manual'?(session.exerciseKey==='plank'?'计时已开始，请保持自然呼吸。':'完成一次后点击“完成一次 +1”。'):poseWarmed?`请调整机位，确保${session.exercise}所需关节完整入镜。`:'摄像头已连接，正在准备识别画面，请保持页面在前台。');counter.rearm();movementRecognizer?.rearm();lastFrame=-1;
   timer=setInterval(updateClock,250);if(session.mode!=='manual')loop(token);
  }catch(e){if(token===epoch)fail(e);}
 }
 function updateClock(){if(session?.status==='running'){const now=performance.now();session.elapsedMs+=now-session.lastTick;session.lastTick=now;const el=$('#elapsed');if(el)el.textContent=fmt(session.elapsedMs);if(session.exerciseKey==='plank'&&session.mode==='manual'){const value=session.holdMs+Math.max(0,session.elapsedMs-(session.coach?.manualStartMs||0));const reps=$('#reps');if(reps)reps.textContent=fmt(value);coachProgress();}}}
-function cleanup(){epoch++;poseGeneration++;cancelAnimationFrame(raf);clearInterval(timer);releaseScreenWakeLock();if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;const v=$('#video');if(v){v.onended=null;v.onerror=null;v.pause();v.srcObject=null;v.removeAttribute('src');v.load();}if(objectUrl)URL.revokeObjectURL(objectUrl);objectUrl=null;if(window.speechSynthesis)speechSynthesis.cancel();}
+function cleanup(){epoch++;poseGeneration++;cancelAnimationFrame(raf);clearInterval(timer);releaseScreenWakeLock();if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;const v=$('#video');if(v){v.onended=null;v.onerror=null;v.pause();v.srcObject=null;v.removeAttribute('src');v.load();}if(objectUrl)URL.revokeObjectURL(objectUrl);objectUrl=null;stopSpeech();}
 function fail(e){
  updateClock();cleanup();if(!session)return;session.status='error';const text=String(e?.message||'');let msg;
  if(e?.name==='NotAllowedError')msg='摄像头权限未开启。请在浏览器的网站设置中允许摄像头，再点“重新尝试”；也可以切换手动跟练。';
@@ -272,7 +302,7 @@ function onPose(result){
  else if(performance.now()>(session.holdUntil||0)){if(event.state==='depthReached')feedback('已达到本次幅度阈值，请平稳站起。','',true,{key:'squat-depth',cooldown:7000});else if(event.state==='descending')feedback('正在下蹲，请平稳完成动作。');else feedback('站立姿势已识别，可以开始下一次。');}
  session.valid=counter.valid;session.shallow=counter.shallow;session.reps=completedReps;session.fast=counter.fast;session.events=counter.events.slice();$('#reps').textContent=completedReps;$('#shallow').textContent='幅度不足：'+session.shallow+' 次 · 动作过快：'+session.fast+' 次';coachProgress();
 }
-function pause(announce=true){if(session?.status!=='running')return;updateClock();poseGeneration++;session.status='paused';cancelAnimationFrame(raf);clearInterval(timer);$('#video')?.pause();if(window.speechSynthesis)speechSynthesis.cancel();$('#state').textContent='已暂停';$('#pause').textContent='继续';feedback('训练已暂停，次数与时长已保留。', '', announce,{important:true});}
+function pause(announce=true){if(session?.status!=='running')return;updateClock();poseGeneration++;session.status='paused';cancelAnimationFrame(raf);clearInterval(timer);$('#video')?.pause();stopSpeech();$('#state').textContent='已暂停';$('#pause').textContent='继续';feedback('训练已暂停，次数与时长已保留。', '', announce,{important:true});}
 async function resume(){if(session?.status!=='paused')return;try{if(session.mode==='camera'){const track=stream?.getVideoTracks?.()[0];if(!track||track.readyState!=='live')throw new DOMException('摄像头连接已中断。请点“重新尝试”恢复画面，或切换手动跟练。','AbortError');await acquireScreenWakeLock();}if(session.mode!=='manual')await $('#video').play();session.status='running';session.lastTick=performance.now();counter.rearm();movementRecognizer?.rearm();lastFrame=-1;$('#state').textContent='训练中';$('#pause').textContent='暂停';feedback('训练继续，请调整好姿势后开始。','',true,{important:true});timer=setInterval(updateClock,250);if(session.mode!=='manual')loop(epoch);}catch(e){fail(e);}}
 function askEnd(){if(!session)return;if(['loading','error'].includes(session.status)){cleanup();session.status='ended';current='result';history.replaceState(null,'','#result');render();return;}pause();$('#confirm').showModal();}
 function finish(){if(!session)return;updateClock();const key=session.exerciseKey,name=session.exercise||'本次训练',elapsed=fmt(session.elapsedMs).replace(':','分')+'秒';let summary;if(key==='plank')summary=session.mode==='manual'?`本组训练结束，完成平板支撑练习，训练时长 ${elapsed}。`:`本组训练结束，平板支撑累计稳定保持 ${Math.floor(session.holdMs/1000)} 秒，训练时长 ${elapsed}。`;else{const reps=key==='squat'?session.valid+session.shallow+session.manual:session.valid+session.manual;summary=key==='squat'?`本组训练结束，完成 ${reps} 次深蹲，其中 ${session.valid} 次达到幅度参考，${session.shallow} 次幅度偏小。训练时长 ${elapsed}。`:`本组训练结束，完成 ${reps} 次${name}。训练时长 ${elapsed}。`;}cleanup();session.status='ended';current='result';history.replaceState(null,'','#result');render();scrollTo(0,0);speech(summary,{important:true});}
@@ -303,7 +333,7 @@ document.addEventListener('click',async e=>{
  if(b.id==='finish'){$('#confirm').close();finish();}
  if(b.id==='retry'){cleanup();counter.reset();movementRecognizer?.reset();await beginSource();}
  if(b.id==='switchManual')await switchToManual();
- if(b.id==='voiceToggle'){voice=!voice;write('homeform.voice',voice);b.textContent='语音提示：'+(voice?'开':'关');if(!voice&&window.speechSynthesis)speechSynthesis.cancel();}
+ if(b.id==='voiceToggle'){voice=!voice;write('homeform.voice',voice);b.textContent='语音提示：'+(voice?'开':'关');if(!voice)stopSpeech();}
  if(b.id==='voiceTest')speech('语音提示测试。训练时请按自己的节奏完成动作。',{force:true,important:true});
   if((b.id==='save'||b.id==='saveAndApply')&&session?.status==='ended'){
    const apply=b.id==='saveAndApply',advice=session.feeling?feedbackPlanSuggestion(session.feeling,plan):null,previousPlan={...plan},nextPlan=apply&&advice?advice.next:previousPlan,profile=read('homeform.profile.v1',null),nextProfile=profile?{...profile,minutes:nextPlan.minutes,weekly:nextPlan.weekly}:null;

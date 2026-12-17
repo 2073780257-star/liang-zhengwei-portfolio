@@ -38,7 +38,7 @@ async function manual(state) {
   await tick();await tick();
 }
 test('reports current web version',async()=>{
-  const s=setup('Chrome',{web:{webVersion:'0.9.3'}});
+  const s=setup('Chrome',{web:{webVersion:'0.9.4'}});
   await manual(s);
   assert.match(s.status.textContent,/已是最新/);
   assert.equal(s.dialogs[0].children[0].textContent,'检查更新');

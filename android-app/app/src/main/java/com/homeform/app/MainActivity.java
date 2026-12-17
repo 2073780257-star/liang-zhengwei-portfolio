@@ -14,6 +14,7 @@ import android.view.Window;
 import android.webkit.PermissionRequest;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
@@ -21,6 +22,9 @@ import android.webkit.ValueCallback;
 import android.widget.Toast;
 
 import androidx.webkit.WebViewAssetLoader;
+
+import java.io.IOException;
+import java.util.Collections;
 
 public final class MainActivity extends Activity {
     private static final String APP_ASSET_HOST = "appassets.androidplatform.net";
@@ -32,6 +36,7 @@ public final class MainActivity extends Activity {
     private static final int REQUEST_CAMERA_PERMISSION = 7201;
     private static final int REQUEST_AVATAR_IMAGE = 7202;
     private WebView webView;
+    private NativeVoice nativeVoice;
     private PermissionRequest pendingCameraRequest;
     private ValueCallback<Uri[]> pendingImageChooser;
     private boolean usingLocalFallback;
@@ -45,6 +50,7 @@ public final class MainActivity extends Activity {
                 .build();
 
         webView = new WebView(this);
+        nativeVoice = new NativeVoice(this, webView);
         webView.setBackgroundColor(Color.rgb(245, 246, 240));
         WebSettings settings = webView.getSettings();
         settings.setJavaScriptEnabled(true);
@@ -64,13 +70,17 @@ public final class MainActivity extends Activity {
             @Override
             public android.webkit.WebResourceResponse shouldInterceptRequest(
                     WebView view, WebResourceRequest request) {
+                WebResourceResponse bundled = bundledResource(request.getUrl());
+                if (bundled != null) return bundled;
                 return assetLoader.shouldInterceptRequest(request.getUrl());
             }
 
             @SuppressWarnings("deprecation")
             @Override
             public android.webkit.WebResourceResponse shouldInterceptRequest(WebView view, String url) {
-                return assetLoader.shouldInterceptRequest(Uri.parse(url));
+                Uri uri = Uri.parse(url);
+                WebResourceResponse bundled = bundledResource(uri);
+                return bundled != null ? bundled : assetLoader.shouldInterceptRequest(uri);
             }
 
             @Override
@@ -130,6 +140,24 @@ public final class MainActivity extends Activity {
             return;
         }
         webView.loadUrl(REMOTE_URL + "?source=android&launch=" + System.currentTimeMillis());
+    }
+
+    private WebResourceResponse bundledResource(Uri uri) {
+        if (!isRemoteHomeform(uri) || uri.getPath() == null) return null;
+        String relative = uri.getPath().substring(REMOTE_PATH.length());
+        boolean runtime = relative.startsWith("pose-runtime-0.5.1675469404/");
+        boolean image = "3".equals(uri.getQueryParameter("v")) &&
+                relative.matches("assets/(coach|coach-male|character-(squat|lunge|pushup|plank))\\.png");
+        if (!runtime && !image) return null;
+        if (runtime && !relative.matches("pose-runtime-0\\.5\\.1675469404/pose[A-Za-z0-9_.-]+")) return null;
+        String mime = relative.endsWith(".js") ? "application/javascript"
+                : relative.endsWith(".wasm") ? "application/wasm"
+                : relative.endsWith(".png") ? "image/png" : "application/octet-stream";
+        try {
+            return new WebResourceResponse(mime, null, 200, "OK",
+                    Collections.singletonMap("Cache-Control", "public, max-age=31536000, immutable"),
+                    getAssets().open(relative));
+        } catch (IOException ignored) { return null; }
     }
 
     private String appVersionAgent() {
@@ -265,6 +293,7 @@ public final class MainActivity extends Activity {
 
     @Override
     protected void onPause() {
+        if (nativeVoice != null) nativeVoice.stop();
         if (webView != null) webView.onPause();
         super.onPause();
     }
@@ -281,6 +310,7 @@ public final class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        if (nativeVoice != null) { nativeVoice.close(); nativeVoice = null; }
         if (pendingImageChooser != null) {
             pendingImageChooser.onReceiveValue(null);
             pendingImageChooser = null;

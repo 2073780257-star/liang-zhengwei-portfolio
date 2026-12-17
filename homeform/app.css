@@ -76,7 +76,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
 .welcome-actions .primary{background:#1e251d;border-color:#1e251d;color:#fff}
 .home-illustration{height:174px;background:linear-gradient(150deg,#eff8d7,#e4f1c6);border:1px solid #d0e69a;border-radius:22px}
 .home-illustration .sun{width:76px;height:76px;background:#f7ffd9;top:15px;right:14px;box-shadow:0 0 0 10px #ffffff40}
-.home-illustration .person{position:absolute;right:-4px;bottom:-8px;width:150px;height:174px;transform:none;background:url("assets/coach.png") no-repeat center bottom/contain}
+.home-illustration .person{position:absolute;right:-4px;bottom:-8px;width:150px;height:174px;transform:none;background:url("assets/coach.png?v=3") no-repeat center bottom/contain}
 .home-illustration .person svg{display:none}
 .home-illustration span{color:#53623d;font-weight:700}
 .status-card{border-radius:20px}
@@ -264,7 +264,7 @@ button:active,.button:active{transform:scale(.985)}
 .welcome-actions button{min-height:36px;padding:8px 12px;font-size:11px;border-radius:13px}
 .home-illustration{display:none}
 .today-coach{position:relative;isolation:isolate;overflow:hidden;min-height:224px;margin:0 0 16px;padding:17px;background:linear-gradient(128deg,#d8f957 0%,#d2f53b 62%,#c8ed37 100%);border:1px solid #c8e838;border-radius:25px;box-shadow:0 12px 24px #9dbd2a25}
-.today-coach::after{content:"";position:absolute;z-index:0;right:-7px;bottom:-8px;width:42%;height:88%;background:url("assets/coach.png") center bottom/contain no-repeat;pointer-events:none}
+.today-coach::after{content:"";position:absolute;z-index:0;right:-7px;bottom:-8px;width:42%;height:88%;background:url("assets/coach.png?v=3") center bottom/contain no-repeat;pointer-events:none}
 .today-coach>*{position:relative;z-index:1}
 .today-coach .row{display:block;min-width:0}
 .today-coach .row>div{max-width:65%}

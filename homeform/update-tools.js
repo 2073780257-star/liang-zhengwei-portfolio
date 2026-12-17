@@ -1,6 +1,6 @@
 /* Web releases and signed Android releases are checked independently. */
 (() => {
-  const webVersion = '0.9.3';
+  const webVersion = '0.9.4';
   const base = 'https://2073780257-star.github.io/liang-zhengwei-portfolio/homeform/';
   const androidManifest = 'https://raw.githubusercontent.com/2073780257-star/liang-zhengwei-portfolio/main/homeform/android-release.json';
   const androidVersion = navigator.userAgent.match(/HOMEFORMAndroid\/(\d+\.\d+\.\d+)/)?.[1] || null;

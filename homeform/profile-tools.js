@@ -1,7 +1,7 @@
 /* Profile pictures are resized on-device before being saved or synced. */
 (() => {
   const key = 'homeform.avatar.v1';
-  const fallback = 'assets/coach-male.png';
+  const fallback = 'assets/coach-male.png?v=3';
   const valid = value => typeof value === 'string' && value.length < 250000 && /^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/.test(value);
   const source = () => {
     try {

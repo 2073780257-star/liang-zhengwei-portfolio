@@ -16,11 +16,11 @@ android {
         applicationId = "com.homeform.app"
         minSdk = 24
         targetSdk = 36
-        versionCode = 902
-        versionName = "0.9.2"
+        versionCode = 903
+        versionName = "0.9.3"
     }
 
-    sourceSets.getByName("main").assets.srcDir(file("../../homeform"))
+    sourceSets.getByName("main").assets.srcDir(layout.buildDirectory.dir("generated/homeform-assets"))
 
     if (hasReleaseSigning) {
         signingConfigs {
@@ -43,6 +43,12 @@ android {
         }
     }
 }
+
+val stageHomeformAssets by tasks.registering(Sync::class) {
+    from(file("../../homeform")) { exclude("downloads/**") }
+    into(layout.buildDirectory.dir("generated/homeform-assets"))
+}
+tasks.named("preBuild").configure { dependsOn(stageHomeformAssets) }
 
 dependencies {
     implementation("androidx.webkit:webkit:1.18.0")
