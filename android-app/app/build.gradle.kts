@@ -20,7 +20,7 @@ android {
         versionName = "0.9.3"
     }
 
-    sourceSets.getByName("main").assets.srcDir(layout.buildDirectory.dir("generated/homeform-assets"))
+    sourceSets.getByName("main").assets.srcDir(layout.buildDirectory.dir("generated/homeform-assets").get().asFile)
 
     if (hasReleaseSigning) {
         signingConfigs {
