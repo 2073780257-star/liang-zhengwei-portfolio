@@ -77,3 +77,12 @@ test('offers the hosted project APK for first installation in a browser',async()
   const actions=s.dialogs[0].children.find(x=>x.className==='avatar-dialog-actions');
   assert.equal(actions.children[0].href,url);
 });
+
+test('opens the external download page for a hosted Android update',async()=>{
+  const s=setup('HOMEFORMAndroid/0.9.2 HOMEFORMBuild/release',{
+    web:{webVersion:'0.9.5'},
+    android:{version:'0.9.3',apkUrl:'https://raw.githubusercontent.com/2073780257-star/liang-zhengwei-portfolio/main/homeform/downloads/HOMEFORM-0.9.3.apk'}});
+  await manual(s);
+  const actions=s.dialogs[0].children.find(x=>x.className==='avatar-dialog-actions');
+  assert.equal(actions.children[0].href,'https://2073780257-star.github.io/liang-zhengwei-portfolio/homeform-download.html?version=0.9.3');
+});

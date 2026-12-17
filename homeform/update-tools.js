@@ -1,6 +1,6 @@
 /* Web releases and signed Android releases are checked independently. */
 (() => {
-  const webVersion = '0.9.4';
+  const webVersion = '0.9.5';
   const base = 'https://2073780257-star.github.io/liang-zhengwei-portfolio/homeform/';
   const androidManifest = 'https://raw.githubusercontent.com/2073780257-star/liang-zhengwei-portfolio/main/homeform/android-release.json';
   const androidVersion = navigator.userAgent.match(/HOMEFORMAndroid\/(\d+\.\d+\.\d+)/)?.[1] || null;
@@ -21,6 +21,13 @@
         /^\/2073780257-star\/liang-zhengwei-portfolio\/main\/homeform\/downloads\/HOMEFORM-\d+\.\d+\.\d+\.apk$/.test(u.pathname);
       return u.protocol==='https:' && !u.username && !u.password && !u.port && (release||hosted) ? u.href : null;
     } catch { return null; }
+  };
+  const androidDownloadPage = (url, version) => {
+    const u=new URL(url);
+    if(u.hostname!=='raw.githubusercontent.com')return url;
+    const page=new URL('../homeform-download.html',base);
+    page.searchParams.set('version',version);
+    return page.href;
   };
   const row = () => `<button type="button" class="mine-utility" id="checkHomeformUpdates">
     <span class="mine-utility-icon" aria-hidden="true">↻</span>
@@ -57,7 +64,8 @@
       const found={web:newer(info.webVersion,webVersion)?info:null,apk:null,androidChecked:!androidVersion};
       {
         try {
-          const release=await fetchJson(androidManifest+'?t='+Date.now());
+          const release=await fetchJson(base+'android-release.json?t='+Date.now())
+            .catch(()=>fetchJson(androidManifest+'?t='+Date.now()));
           if(!release||typeof release!=='object')throw new Error('invalid');
           found.androidChecked=true;
           const url=safeApk(release.apkUrl);
@@ -107,7 +115,7 @@
       link.textContent='下载安卓安装包 '+found.download.version;link.rel='noopener noreferrer';actions.append(link);
     }
     if(found.apk){
-      const link=document.createElement('a');link.className='primary';link.href=found.apk.url;
+      const link=document.createElement('a');link.className='primary';link.href=androidDownloadPage(found.apk.url,found.apk.version);
       link.textContent=testBuild?'下载正式版 APK':'下载安卓安装包';link.rel='noopener noreferrer';actions.append(link);
       if(testBuild){const hint=document.createElement('p');hint.textContent='测试版与正式版是不同应用，安装后请登录原账号同步资料。';dialog.append(hint);}
     }

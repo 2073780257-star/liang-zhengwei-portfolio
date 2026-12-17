@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#d2f53b">
+  <title>HOMEFORM · 安卓安装包</title>
+  <style>
+    *{box-sizing:border-box}body{margin:0;background:#f3f5ec;color:#202a22;font:16px/1.6 system-ui,sans-serif}
+    main{max-width:460px;margin:8vh auto;padding:26px}article{background:white;border:1px solid #dce3d1;border-radius:24px;padding:24px}
+    .mark{display:inline-grid;place-items:center;width:48px;height:48px;border-radius:15px;background:#d2f53b;font-size:25px;font-weight:900}
+    h1{font-size:26px;line-height:1.2;margin:18px 0 8px}p{color:#526052;margin:8px 0 18px}
+    a{display:block;text-align:center;text-decoration:none;border-radius:15px;padding:13px 10px;margin-top:12px;font-weight:700}
+    .primary{background:#202a22;color:white}.secondary{border:1px solid #dce3d1;color:#202a22}
+    ol{padding-left:22px;color:#526052;font-size:14px}small{color:#526052}
+  </style>
+</head>
+<body>
+  <main><article>
+    <span class="mark" aria-hidden="true">H</span>
+    <h1>HOMEFORM 安卓安装包</h1>
+    <small id="version">正式版 0.9.3</small>
+    <p>下载后打开安装包，选择覆盖安装即可保留原有应用数据。</p>
+    <a id="download" class="primary" href="./homeform/downloads/HOMEFORM-0.9.3.apk" download>下载安卓安装包</a>
+    <a id="backup" class="secondary" href="https://raw.githubusercontent.com/2073780257-star/liang-zhengwei-portfolio/main/homeform/downloads/HOMEFORM-0.9.3.apk">备用下载地址</a>
+    <ol><li>等待浏览器完成下载。</li><li>在手机的下载文件中打开 APK。</li><li>按系统提示允许该浏览器安装应用，再选择更新。</li></ol>
+  </article></main>
+  <script>
+    fetch('./homeform/android-release.json',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(r=>{
+      if(!r||!/^\d+\.\d+\.\d+$/.test(r.version))return;
+      const file='HOMEFORM-'+r.version+'.apk';
+      const raw='https://raw.githubusercontent.com/2073780257-star/liang-zhengwei-portfolio/main/homeform/downloads/'+file;
+      if(r.apkUrl!==raw)return;
+      document.getElementById('version').textContent='正式版 '+r.version;
+      document.getElementById('download').href='./homeform/downloads/'+file;
+      document.getElementById('backup').href=raw;
+    }).catch(()=>{});
+  </script>
+</body>
+</html>
